@@ -166,7 +166,7 @@ test('revised Phase 4 migration, automatic claims, shared operations, universal 
     const ravi = { email: 'ravi@example.test', password: 'Local-test-123' };
     const alex = { email: 'alex@example.test', password: 'Local-test-123' };
     await authService.login({ email: 'demo@restoapp.com', password: 'Demo@123' });
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 8);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 10);
     assert.equal((await qrCodeService.getOrCreate()).token, oldCode);
     assert.equal((await orderService.details('old-order')).items[0].served, 1);
     assert.equal(db.prepare('SELECT server_id FROM dining_tables WHERE id=?').get(oldTable).server_id, null);
@@ -193,6 +193,12 @@ test('revised Phase 4 migration, automatic claims, shared operations, universal 
       name: 'Test Dining', type: 'Cafe', phone: '', address: '', timezone: 'Asia/Kolkata', logo,
     }));
     const branding = await restaurantService.profile();
+    const { operatingHoursService } = await import('../src/services/operating-hours.service.ts');
+    assert.equal(await operatingHoursService.read(), null);
+    await operatingHoursService.save('18:00', '02:00');
+    assert.deepEqual({ ...await operatingHoursService.read() }, { opens_at: '18:00', closes_at: '02:00' });
+    await assert.rejects(operatingHoursService.save('25:00', '02:00'), /24-hour/);
+    assert.equal((await operatingHoursService.read()).opens_at, '18:00');
     assert.equal(readFileSync(imageUri(branding.logo), 'utf8'), 'test image');
     assert.deepEqual(resize, { width: 1200, height: null });
     await sectionService.save(null, 'Dining room', true);
@@ -200,6 +206,9 @@ test('revised Phase 4 migration, automatic claims, shared operations, universal 
     await employeeService.save(null, { name: 'Ravi', ...ravi, role: 'server' });
     await employeeService.save(null, { name: 'Alex', ...alex, role: 'server' });
     const personnel = await employeeService.list();
+    await assert.rejects(employeeService.save(null, { name: 'Duplicate', ...ravi, role: 'server' }), /already exists on this device/);
+    await assert.rejects(employeeService.save(null, { name: 'Invalid', email: 'not-an-email', password: ravi.password, role: 'server' }), /valid email/);
+    assert.equal((await employeeService.list()).employees.length, personnel.employees.length);
     const raviId = personnel.employees.find((person) => person.email === ravi.email).user_id;
     const alexId = personnel.employees.find((person) => person.email === alex.email).user_id;
     await menuService.saveCategory(null, { name: 'Food', active: true, description: '' });
@@ -210,6 +219,27 @@ test('revised Phase 4 migration, automatic claims, shared operations, universal 
     const foods = (await menuService.list()).foods;
     const dosa = foods.find((item) => item.name === 'Masala Dosa').id;
     const coffee = foods.find((item) => item.name === 'Coffee').id;
+    const { filterFoods, parsePrice } = await import('../src/services/menu.service.ts');
+    assert.equal(parsePrice('125.5'), 12550);
+    assert.throws(() => parsePrice('125.555'), /up to two decimal places/);
+    assert.deepEqual(filterFoods(foods, { search: ' DOSA ', category: category.id, status: 'available' }).map((item) => item.id), [dosa]);
+    await menuService.saveFood(coffee, dish('Coffee', 8250));
+    assert.equal((await menuService.list()).foods.find((item) => item.id === coffee).price_paise, 8250);
+    await menuService.saveCategory(null, { name: 'Drinks', active: true, description: '' });
+    const drinks = (await menuService.list()).categories.find((entry) => entry.name === 'Drinks');
+    await menuService.moveCategory(drinks.id, -1);
+    assert.equal((await menuService.list()).categories[0].id, drinks.id);
+    await menuService.saveCategory(drinks.id, { name: 'Beverages', active: false, description: 'Seasonal' });
+    assert.equal((await menuService.list()).categories[0].name, 'Beverages');
+    await assert.rejects(menuService.removeCategory(category.id), /Move the food items/);
+    await menuService.removeCategory(drinks.id);
+    await sectionService.save(null, 'Fixture patio', true);
+    const patio = (await tableService.floor()).sections.find((entry) => entry.name === 'Fixture patio');
+    await sectionService.move(patio.id, -1);
+    assert.equal((await tableService.floor()).sections[0].id, patio.id);
+    await sectionService.save(patio.id, 'Fixture terrace', false);
+    assert.equal((await tableService.floor()).sections[0].is_active, 0);
+    await sectionService.remove(patio.id);
 
     const first = { ...createFloorElement('table', 'Table 04', 4), rotation: 64, width: 185, x: 0.12 };
     const second = createFloorElement('table', 'Table 07', 8);
@@ -221,26 +251,58 @@ test('revised Phase 4 migration, automatic claims, shared operations, universal 
     assert.equal((await floorPlanService.live()).layouts[section.id], null);
     assert.equal((await floorPlanService.editor(section.id)).draft.id, draftLayout);
     const published = await floorPlanService.publish(section.id, layout, draftLayout);
+    const { composeRestaurantPlan, legacyPublishedPlan } = await import('../src/features/floor-plan/restaurant-plan.ts');
+    const map = composeRestaurantPlan([section, { id: 'outdoor', name: 'Outdoor' }], { [section.id]: layout, outdoor: layout });
+    assert.equal(legacyPublishedPlan([section], {}, false), null);
+    assert.equal(legacyPublishedPlan([section], { [section.id]: layout }, true), null);
+    assert.equal(legacyPublishedPlan([section], { [section.id]: layout }, false).layout.elements[0].tableKey, first.tableKey);
+    assert.equal(map.containers.length, 2);
+    assert.equal(map.containers[0].title, section.name);
+    assert.equal(map.layout.elements.length, layout.elements.length * 2);
+    assert.equal(new Set(map.layout.elements.map((item) => item.id)).size, map.layout.elements.length);
+    assert.ok(map.layout.elements.every((item) => item.x >= 0 && item.x <= 1 && item.y >= 0 && item.y <= 1));
     assert.equal((await floorPlanService.editor(section.id)).published.elements[0].rotation, 64);
     assert.equal((await tableService.floor()).tables.length, 2);
 
+    const { restaurantPlanService } = await import('../src/services/restaurant-plan.service.ts');
+    const now = new Date().toISOString();
+    const plan = { project: { id: 'restaurant-plan', name: 'Floor Plan', activeFloorId: 'level', createdAt: now, updatedAt: now,
+      floors: [{ id: 'level', walls: [], doors: [], windows: [], rooms: [], stairs: [], furniture: [
+        { id: 'placed-table', catalogId: 'dining_table', position: { x: 120, y: 240 }, rotation: 0, scale: { x: 1, y: 1, z: 1 } },
+      ] }] }, tables: { 'placed-table': first.tableKey }, sections: {} };
+    assert.equal(await restaurantPlanService.published(), null);
+    const wholeDraft = await restaurantPlanService.saveDraft(plan, null);
+    assert.equal(await restaurantPlanService.published(), null);
+    assert.deepEqual((await restaurantPlanService.editor()).draft.document, plan);
+    await assert.rejects(restaurantPlanService.publish(plan, null), /draft has changed/i);
+    const wholePublished = await restaurantPlanService.publish(plan, wholeDraft);
+    assert.equal((await restaurantPlanService.published()).id, wholePublished);
+    assert.equal((await restaurantPlanService.editor()).draft, null);
+
     const code = await qrCodeService.getOrCreate();
-    assert.match(qrPayload(code.token), /^restoapp:\/\/local-menu\?token=/);
+    const menuOrigin = 'https://resto-menu-fixture.pages.dev';
+    const publicUrl = qrPayload(code.token, menuOrigin);
+    assert.equal(new URL(publicUrl).searchParams.get('menu'), code.token);
+    assert.throws(() => qrPayload(code.token, 'http://localhost:8080'), /HTTPS/);
     await menuService.setAvailability(coffee, false);
     assert.equal((await qrCodeService.getOrCreate()).token, code.token);
     const preview = await customerMenuService.menu(code.token);
     assert.equal(preview.restaurant.logo, branding.logo);
     assert.equal(preview.foods.find((item) => item.id === coffee).available, 0);
     assert.deepEqual(Object.keys(customerMenuService), ['menu']);
-    assert.deepEqual([...localQrPng(code.token).slice(0, 8)], [137,80,78,71,13,10,26,10]);
-    const file = saveLocalQr(code.token, code.id);
-    await shareLocalQr(code.token, code.id);
+    assert.equal(qrPayload((await qrCodeService.getOrCreate()).token, menuOrigin), publicUrl);
+    assert.deepEqual([...localQrPng(code.token, menuOrigin).slice(0, 8)], [137,80,78,71,13,10,26,10]);
+    const file = saveLocalQr(code.token, code.id, menuOrigin);
+    await shareLocalQr(code.token, code.id, menuOrigin);
     assert.equal(file, sharedFile);
     assert.ok(existsSync(file));
 
     await authService.login(ravi);
     assert.equal((await floorPlanService.live()).layouts[section.id].id, published);
     await assert.rejects(floorPlanService.editor(section.id), /access/);
+    assert.deepEqual((await restaurantPlanService.published()).document, plan);
+    await assert.rejects(restaurantPlanService.editor(), /access/);
+    await assert.rejects(restaurantPlanService.saveDraft(plan, null), /access/);
     assert.equal((await tableSessionService.details(first.tableKey)).occupied, false);
     await initialOrderService.menu(first.tableKey);
     assert.equal((await tableSessionService.details(first.tableKey)).occupied, false);
@@ -277,6 +339,10 @@ test('revised Phase 4 migration, automatic claims, shared operations, universal 
     assert.equal(report.quantities.ordered, 3);
     assert.equal(report.hours.reduce((sum, count) => sum + count, 0), 1);
     assert.equal((await ownerReport('yesterday')).orderCount, 0);
+    const localDay = restaurantDay(Date.now(), report.timezone);
+    assert.equal((await ownerReport({ start: localDay, end: localDay })).orderCount, report.orderCount);
+    await assert.rejects(ownerReport({ start: '2025-02-29', end: '2025-03-01' }), /valid dates/);
+    await assert.rejects(ownerReport({ start: '2025-03-02', end: '2025-03-01' }), /on or after/);
     const overview = await operationalOverview();
     assert.equal(overview.current.served, 2);
     await assert.rejects(floorPlanService.publish(section.id, { ...layout, elements: layout.elements.slice(1) }, null), /close service/i);
@@ -312,6 +378,9 @@ test('revised Phase 4 migration, automatic claims, shared operations, universal 
     await assert.rejects(tableSessionService.close(visit), /unavailable/);
     await authService.login(alex);
     await tableSessionService.close(visit);
+    await authService.login(owner);
+    assert.equal((await ownerReport('today')).employees.find((entry) => entry.id === alexId)?.completed, 1);
+    await authService.login(alex);
     assert.equal((await tableSessionService.details(first.tableKey)).occupied, false);
     assert.equal((await waiterDailyActivity()).sessions.find((entry) => entry.id === visit).status, 'completed');
     await authService.login(ravi);
@@ -329,10 +398,37 @@ test('revised Phase 4 migration, automatic claims, shared operations, universal 
 
     await authService.login(owner);
     assert.equal((await orderService.details(order)).items[0].name, 'Masala Dosa');
+    await employeeService.save(raviId, { name: 'Ravi Updated', email: ravi.email, role: 'server', password: '' });
+    assert.equal((await employeeService.list()).employees.find((entry) => entry.user_id === raviId).full_name, 'Ravi Updated');
+    const updatedRavi = { email: 'ravi-updated@example.test', password: 'NewFixturePassword123' };
+    await employeeService.save(raviId, { name: 'Ravi Updated', email: updatedRavi.email, role: 'server', password: '' });
+    await employeeService.resetPassword(raviId, updatedRavi.password);
+    await assert.rejects(authService.login(ravi), /incorrect/);
+    assert.equal((await authService.login(updatedRavi)).userId, raviId);
+    await assert.rejects(operatingHoursService.read(), /access/);
+    await authService.login(owner);
+    await employeeService.setActive(alexId, false);
+    await assert.rejects(authService.login(alex), /inactive/i);
+    await employeeService.setActive(alexId, true);
+    assert.equal((await authService.login(alex)).userId, alexId);
+    await authService.login(owner);
     assert.equal((await tableSessionService.details(first.tableKey, visit)).orders.length, 2);
     assert.equal((await qrCodeService.getOrCreate()).token, code.token);
+    const addition = { ...plan, project: { ...plan.project, floors: [{ ...plan.project.floors[0], furniture: [
+      ...plan.project.floors[0].furniture,
+      { id: 'new-table-object', catalogId: 'dining_table_round', position: { x: -100, y: 82 }, rotation: 30, scale: { x: 1, y: 1, z: 1 } },
+    ] }] }, newTables: { 'new-table-object': { id: 'new-plan-table', sectionId: section.id, name: 'Table 04', seats: 4 } } };
+    const additionDraft = await restaurantPlanService.saveDraft(addition, null);
+    await assert.rejects(restaurantPlanService.publish(addition, additionDraft), /already in use/i);
+    assert.equal((await restaurantPlanService.published()).id, wholePublished);
+    assert.deepEqual((await restaurantPlanService.editor()).draft.document, addition);
+    addition.newTables['new-table-object'].name = 'Round 11';
+    await restaurantPlanService.publish(addition, additionDraft);
+    assert.equal((await restaurantPlanService.published()).document.tables['new-table-object'], 'new-plan-table');
+    assert.equal((await tableSessionService.details('new-plan-table')).table.name, 'Round 11');
     await authService.register({ email: 'outsider@example.test', password: owner.password, fullName: 'Outside Owner' });
     await restaurantService.create({ name: 'Other Cafe', type: 'Cafe', phone: '', address: '' });
+    assert.equal(await operatingHoursService.read(), null);
     await assert.rejects(orderService.details(order), /unavailable/);
     await assert.rejects(customerMenuService.menu(code.token), /unavailable/);
     assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0);

@@ -16,7 +16,7 @@ export function ComponentLibrary({ tables, sections, add, reuse, close }: {
   const [custom, setCustom] = useState('12');
   const [tab, setTab] = useState('tables');
   const seats = Number(custom);
-  return <Sheet title="Components" close={close}>
+  return <Sheet bottom title="Components" close={close}>
     <Chips label="Library" value={tab} onChange={setTab} choices={[
       { value: 'tables', label: 'New tables' }, { value: 'existing', label: 'Existing tables' }, { value: 'references', label: 'Reference areas' },
     ]} />
@@ -77,7 +77,7 @@ export function ElementProperties({ element, layout, sections, section, close, s
     }
   }
 
-  return <Sheet title={table ? 'Table properties' : 'Reference properties'} close={close} busy={busy}>
+  return <Sheet bottom title={table ? 'Table properties' : 'Reference properties'} close={close} busy={busy}>
     <Input label={table ? 'Table name or number' : 'Label'} value={label} onChangeText={setLabel} maxLength={100} />
     {table ? <>
       <Input label="Seating capacity" value={seats} onChangeText={setSeats} keyboardType="number-pad" maxLength={3} />

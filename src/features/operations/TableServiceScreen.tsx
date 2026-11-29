@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { Button, Copy, Heading, Panel, Screen } from '../../components/ui';
@@ -62,7 +62,8 @@ function TableService({ table, chosenVisit, showSummary }: { table: string; chos
   const load = useCallback(() => tableSessionService.details(table, history), [table, history]);
   const { data, error, reload } = useLocalData(load);
   const now = useServiceClock();
-  const back = () => router.navigate(role === 'owner' ? '/floor-plan' : '/server');
+  const isFloorModal = usePathname() === '/floor-table-details';
+  const back = () => isFloorModal && router.canGoBack() ? router.back() : router.navigate(role === 'owner' ? '/floor-plan' : '/server');
   if (!data) return <Screen tabbed>
     <LoadState error={error} retry={reload} />
     <Button title="Back to tables" variant="quiet" onPress={back} />

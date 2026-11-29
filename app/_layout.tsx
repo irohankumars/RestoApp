@@ -35,6 +35,10 @@ function Routes() {
       </Stack.Protected>
       <Stack.Protected guard={!!membership && permissions[membership.role].manageRestaurant} redirectTo="/">
         <Stack.Screen name="(owner)" />
+        <Stack.Screen name="floor-editor" options={{ gestureEnabled: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!!membership} redirectTo="/">
+        <Stack.Screen name="floor-table-details" options={{ presentation: 'fullScreenModal' }} />
       </Stack.Protected>
       <Stack.Protected guard={membership?.role === 'server'} redirectTo="/">
         <Stack.Screen name="(server)" />

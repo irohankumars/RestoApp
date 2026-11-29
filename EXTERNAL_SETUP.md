@@ -1,0 +1,69 @@
+# RestoApp external setup and acceptance
+
+## 1. Implementation completed and locally verified
+
+The development app uses SQLite. Its menu QR can point to a static Cloudflare Pages viewer through EXPO_PUBLIC_MENU_URL. Test suites operate on disposable fixtures. The public browser test intercepts HTTPS responses and does not contact a live project.
+
+From the workspace, run npm ci, npm run typecheck, npm test, and npm run lint. Run npm run build:floor-editor only if the embedded editor bundle needs regeneration. To verify Android JavaScript and assets, run npx expo export --platform android.
+
+## 2. Implementation completed but awaiting external integration or native verification
+
+### Deploy the current public menu viewer
+
+**Staging deployed and verified.** Cloudflare Pages serves the public menu at [restoapp-staging.pages.dev](https://restoapp-staging.pages.dev). The Git deployment uses `main`, framework preset `None`, build command `exit 0`, output directory `public-menu`, and the repository root. The static viewer requires no Pages environment variables.
+
+The ignored local `.env.local` sets `EXPO_PUBLIC_MENU_URL=https://restoapp-staging.pages.dev`. The app's QR URL helper produced the expected [fictional staging menu URL](https://restoapp-staging.pages.dev/?menu=staging-demo). Anonymous Chromium verification returned HTTP 200 for both the page and its menu JSON and confirmed that the restaurant name, a dish, and the unavailable-item label rendered. A physical QR scan was outside this verification.
+
+To publish another approved menu snapshot to the existing staging project, use the following steps and retain the same origin.
+
+1. Create a Cloudflare Pages project for disposable staging menus or obtain deployment access to an existing staging project.
+2. In the owner app, select QR Menu, then Export menu for publication. Keep the original JSON filename. Use a menu approved for anonymous access.
+3. Copy public-menu/ into a staging directory and place the export in its menus/ subdirectory. Deploy that directory as the static project output. Keep _headers beside index.html.
+4. Visit the actual deployed HTTPS origin with ?menu=<token from the filename>. Verify that the browser needs no RestoApp login and that an unknown token yields an unavailable state.
+5. Set EXPO_PUBLIC_MENU_URL to the origin without a path and rebuild. Scan the QR with a separate phone. Change a fixture dish and republish its snapshot under the existing name. Verify the same QR resolves to the updated menu.
+
+This procedure uses the manual snapshot implementation. Automatic publishing is listed separately below.
+
+### Run the native acceptance checks
+
+1. Install a supported JDK and Android SDK with platform tools, or use an authorized Android development environment. Set ANDROID_HOME to the SDK directory and put its platform-tools directory on PATH.
+2. Start a disposable emulator or connect a test phone with debugging enabled. Run adb devices and confirm it shows an authorized device. Use a macOS/Xcode environment for iOS simulator checks.
+3. Run npm ci and npx expo run:android against the disposable install. Use fixture accounts and back up any pre-existing database before testing migrations.
+4. Register and configure a restaurant. Test opening-hours save, validation, overnight hours, and clearing. Check that an order can still start outside those hours.
+5. Create a waiter through both Add Employee entry points. Check keyboard behavior, duplicate and invalid email, confirmation, refresh, email edit, password reset, deactivation and reactivation. Capture exact error/build details if the reported Add Employee failure recurs.
+6. Verify category lifecycle, food images and edits, profile, sections/tables, custom report dates, appearance after restart, and local persistence. Open both new and legacy published layouts. Verify waiter selection, order submission, preparation, partial serving, cancellation, and closure.
+7. On a real phone, verify menu QR display, PNG saving/sharing and customer camera scan. Use a second customer device without the app for anonymous access.
+
+## 3. Implementation genuinely blocked by an external dependency
+
+Live staging verification requires authorized Supabase project access, test inboxes, a valid deployed origin, and independent clients. No staging migration or auth callback was configured or verified in this workspace.
+
+When the remote integration is ready:
+
+1. Select a disposable Supabase project and authorize migration application. Review the migration diff before applying it. Use the Supabase CLI linked to that staging project for deployment. Do not point it at a live restaurant project.
+2. Configure EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in the staging build environment. Keep server credentials in the hosting provider's secret store. Never place service-role keys in Expo public variables.
+3. Configure exact invitation and recovery callback URLs from the finished app integration in the staging auth redirect allowlist. These callbacks are still unimplemented, so exact route values are pending.
+4. Create two fixture restaurants with isolated staff. Check owner, waiter, anonymous menu and inactive-member access. Test invite and recovery email delivery, public image reads and forbidden writes across tenants.
+5. With two authenticated clients, race first-item claims for one table, disconnect during a write, reconnect, and verify a single visit, no duplicate orders, and consistent table/order status on both clients. Verify an owner menu change reaches the public viewer without changing its QR.
+
+### Continuation checklist for unfinished independent work
+
+The following work is locally implementable. It is outside the three completed or externally blocked classifications and must be finished before acceptance.
+
+1. Next task: build and locally test the remote authentication/session adapter, owner setup and invite/recovery callbacks. Keep the SQLite service path for local development.
+2. Finish restaurant-scoped repositories, RLS, operational mutations including atomic claims, image storage, Realtime, and idempotent queue/outbox reconciliation. Add local database and mocked transport tests.
+3. Replace manual snapshots with authenticated automatic menu publishing and a public endpoint. Add image synchronization, retry and persisted publication status, and a Pages configuration for the live data path.
+4. Implement native localization and notification infrastructure. Subscriptions are deferred.
+5. Finish independent fixture coverage for employee role transitions, food deletion policy and media lifecycle, table lifecycle, full cancellation and preparation, time boundaries, offline reconciliation, and component behavior. Review native screen handlers outside the paths touched in this batch.
+
+## Live Supabase staging checkpoint
+
+**Staging authentication email delivery — PASS.** One signup request created the authorized test Auth user and recorded a confirmation send. The recipient confirmed that the email arrived in Gmail. The test user has zero restaurant memberships. Resend's provider-side SMTP acceptance response was not independently visible in the available logs.
+
+CLI 3.4.0 connected to RestoApp-Staging, project ref ckzeinwmexblwgxqlyuo. The CLI labels the primary environment of that project production. The explicit project ref was used on every hosted command. After migration history inspection, SQL review and dry runs, the foundation, public menu and private restaurant image migrations were applied. The app's ignored .env.local contains the staging URL and publishable key only. The QR owner screen can check the published-menu RPC.
+
+Live smoke results: Auth health HTTP 200; unknown menu token HTTP 200 with a null result; anonymous direct menu listing HTTP 401; anonymous menu publishing HTTP 401. Catalog checks confirmed four RLS-enabled tables, RPC grants, and a private bucket with three policies. The earlier catalog smoke attempt invoked the RPC as the CLI read-only role and was denied. The corrected catalog query inspects privileges, and the real anonymous request verifies the callable API.
+
+To repeat the catalog check, run supabase db query --read-only --remote=ckzeinwmexblwgxqlyuo --file tests/supabase-staging-smoke.sql. To check migration history, run supabase migration list --remote=ckzeinwmexblwgxqlyuo. If using another workstation, set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in its ignored app environment. No service-role key belongs in Expo configuration.
+
+Still pending: app authentication/session routing, employee provisioning and delivery callbacks, authorized fixture accounts and cross-tenant tests, image upload integration, authenticated menu publication and update tests, automatic menu sync, public website deployment, atomic remote claims, and Realtime order synchronization. Most are independent coding work. Delivery and customer-facing acceptance require staging inboxes, configured redirects and a public site origin.

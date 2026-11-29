@@ -1,19 +1,20 @@
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { memo, useEffect, useCallback, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Line, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 
 import { Button } from '../../components/ui';
 import { liveStatus, type FloorElement, type Layout, type SharedTable } from '../../lib/floor-plan';
 import { fonts, spacing, useTheme } from '../../theme/theme';
 import { elapsed } from '../operations/navigation';
 
-type Camera = { x: number; y: number; zoom: number };
+export type Camera = { x: number; y: number; zoom: number };
 type CanvasProps = {
-  layout: Layout; grid?: boolean; editing?: boolean; selected?: string; live?: Map<string, SharedTable>;
+  layout: Layout; containers?: { id: string; title: string; x: number; y: number; width: number; height: number }[]; cameraKey?: string; focus?: { x: number; y: number }; dimmed?: Set<string>; grid?: boolean; editing?: boolean; selected?: string; selection?: Set<string>; locked?: Set<string>; live?: Map<string, SharedTable>;
   onSelect?: (element: FloorElement) => void; onMove?: (element: FloorElement, x: number, y: number) => void;
   onGesture?: (active: boolean) => void; now?: number;
 };
-const canvasHeight = 388;
+
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
 function Glyph({ element, selected, live, detail, time, editable, zoom, onSelect, onMove }: {
@@ -69,8 +70,8 @@ function Glyph({ element, selected, live, detail, time, editable, zoom, onSelect
         <Text numberOfLines={1} style={[styles.label, { color: colors.text }]}>{title}</Text>
         {!!seats && (detail || !status) && <Text style={[styles.line, { color: colors.text }]}>{seats + ' seats'}</Text>}
         {!!status && <Text numberOfLines={1} style={[styles.line, { color: colors.text }]}>{status}</Text>}
-        {detail && live?.session && <Text numberOfLines={1} style={[styles.line, { color: colors.text }]}>
-          {live.session.guests + ' guests · ' + time}
+        {live?.session && (detail || zoom > 0.28) && <Text numberOfLines={1} style={[styles.line, { color: colors.text }]}>
+          {detail ? [live.serverName, live.session.guests + ' guests', time].filter(Boolean).join(' · ') : time}
         </Text>}
         {detail && live && e.height > 95 && <Text numberOfLines={1} style={[styles.line, { color: colors.text }]}>
           {live.session ? live.quantities.ready + ' ready · ' + live.quantities.served + ' served' : (live.serverName ?? 'Unassigned')}
@@ -88,20 +89,20 @@ function SessionGlyph({ now, ...props }: Omit<Parameters<typeof Glyph>[0], 'time
 }
 
 export function PlanCanvas(props: CanvasProps) {
-  const { layout, grid, live, editing, selected, onSelect, onMove, onGesture, now = 0 } = props;
+  const { layout, grid, live, editing, selected, onSelect, onMove, onGesture, cameraKey, focus, dimmed, containers, locked, selection, now = 0 } = props;
   const { colors } = useTheme();
+  const [canvasHeight, setCanvasHeight] = useState(388);
   const [viewWidth, setViewWidth] = useState(0);
   const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, zoom: 0.5 });
   const [position] = useState(() => new Animated.ValueXY());
   const [scale] = useState(() => new Animated.Value(0.5));
   const gesture = useRef<{ camera: Camera; distance: number; last: Camera } | null>(null);
-  const viewport = useRef(0);
 
 
   const fit = useCallback((width: number) => {
     const fitted = Math.max(0.01, Math.min((width - 16) / layout.width, (canvasHeight - 16) / layout.height));
     return { zoom: fitted, x: (width - layout.width * fitted) / 2, y: (canvasHeight - layout.height * fitted) / 2 };
-  }, [layout.height, layout.width]);
+  }, [canvasHeight, layout.height, layout.width]);
 
   const limit = useCallback((next: Camera, width = viewWidth) => {
     return {
@@ -109,28 +110,60 @@ export function PlanCanvas(props: CanvasProps) {
       x: clamp(next.x, Math.min(0, width - layout.width * next.zoom), Math.max(0, width - layout.width * next.zoom)),
       y: clamp(next.y, Math.min(0, canvasHeight - layout.height * next.zoom), Math.max(0, canvasHeight - layout.height * next.zoom)),
     };
-  }, [layout.height, layout.width, viewWidth]);
+  }, [canvasHeight, layout.height, layout.width, viewWidth]);
 
   const apply = useCallback((next: Camera, persist: boolean) => {
     position.setValue({ x: next.x, y: next.y });
     scale.setValue(next.zoom);
-    if (persist) setCamera(next);
-  }, [position, scale]);
+    if (persist) {
+      setCamera(next);
+      if (cameraKey) void AsyncStorage.setItem(cameraKey, JSON.stringify(next)).catch(() => {});
+    }
+  }, [cameraKey, position, scale]);
 
   const withZoom = useCallback((base: Camera, zoom: number) => {
     const next = clamp(zoom, Math.min(0.06, fit(viewWidth).zoom), 2.8);
     const ratio = next / base.zoom;
     return limit({ zoom: next, x: viewWidth / 2 - (viewWidth / 2 - base.x) * ratio,
       y: canvasHeight / 2 - (canvasHeight / 2 - base.y) * ratio });
-  }, [fit, limit, viewWidth]);
+  }, [canvasHeight, fit, limit, viewWidth]);
 
   function onLayout(event: LayoutChangeEvent) {
     const width = event.nativeEvent.layout.width;
-    if (width === viewport.current || width <= 16) return;
-    viewport.current = width;
+    if (width <= 16) return;
     setViewWidth(width);
-    apply(fit(width), true);
+    setCanvasHeight(event.nativeEvent.layout.height);
   }
+
+  useEffect(() => {
+    if (!viewWidth) return;
+    let active = true;
+    const restore = async () => {
+      let restored: Camera | undefined;
+      if (cameraKey) {
+        try {
+          const raw = await AsyncStorage.getItem(cameraKey);
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (parsed && Number.isFinite(parsed.x) && Number.isFinite(parsed.y) && parsed.zoom > 0 && parsed.zoom <= 2.8) restored = parsed;
+        } catch { /* Use the fitted view when storage is unavailable. */ }
+      }
+      if (active) {
+        const next = restored ? limit(restored) : fit(viewWidth);
+        apply(next, false);
+        setCamera(next);
+      }
+    };
+    void restore();
+    return () => { active = false; };
+  }, [apply, cameraKey, fit, limit, viewWidth]);
+
+  useEffect(() => {
+    if (!focus || !viewWidth) return;
+    const frame = requestAnimationFrame(() => {
+      apply(limit({ zoom: 1, x: viewWidth / 2 - focus.x, y: canvasHeight / 2 - focus.y }), true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [apply, canvasHeight, focus, limit, viewWidth]);
 
   const beginPan = useCallback(() => {
     gesture.current = { camera, distance: 0, last: camera };
@@ -174,35 +207,39 @@ export function PlanCanvas(props: CanvasProps) {
       {viewWidth > 0 && <Animated.View style={[styles.world, { width: layout.width, height: layout.height,
         transform: [...position.getTranslateTransform(), { scale }], backgroundColor: colors.background }]}>
         {grid && <Svg width={layout.width} height={layout.height} style={StyleSheet.absoluteFill} pointerEvents="none">
-          {Array.from({ length: Math.ceil(layout.width / 40) }, (_, index) => <Line key={'x' + index}
-            x1={index * 40} x2={index * 40} y1={0} y2={layout.height} stroke={colors.border} strokeWidth={1} />)}
-          {Array.from({ length: Math.ceil(layout.height / 40) }, (_, index) => <Line key={'y' + index}
-            x1={0} x2={layout.width} y1={index * 40} y2={index * 40} stroke={colors.border} strokeWidth={1} />)}
+          <Defs><Pattern id="floor-grid" width={40} height={40} patternUnits="userSpaceOnUse">
+            <Circle cx={2} cy={2} r={1.5} fill={colors.muted} opacity={0.45} />
+          </Pattern></Defs>
+          <Rect width={layout.width} height={layout.height} fill="url(#floor-grid)" />
         </Svg>}
+        {containers?.map((section) => <View key={section.id} pointerEvents="none" style={{ position: 'absolute',
+          left: section.x, top: section.y, width: section.width, height: section.height, borderWidth: 2, borderColor: colors.border }}>
+          <Text style={[styles.label, { margin: 8, color: colors.muted }]}>{section.title}</Text>
+        </View>)}
         {layout.elements.map((element) => <View key={element.id} style={{ position: 'absolute',
-          left: element.x * layout.width - element.width / 2, top: element.y * layout.height - element.height / 2 }}>
-          <SessionGlyph element={element} selected={element.id === selected} detail={camera.zoom > 0.67}
-            live={element.tableKey ? live?.get(element.tableKey) : undefined} editable={!!editing}
+          opacity: dimmed?.has(element.id) ? 0.32 : 1, left: element.x * layout.width - element.width / 2, top: element.y * layout.height - element.height / 2 }}>
+          <SessionGlyph element={element} selected={element.id === selected || !!selection?.has(element.id)} detail={camera.zoom > 0.67}
+            live={element.tableKey ? live?.get(element.tableKey) : undefined} editable={!!editing && !locked?.has(element.id)}
             zoom={camera.zoom} now={now} onSelect={onSelect} onMove={onMove} />
         </View>)}
       </Animated.View>}
     </View>
     <View style={styles.controls}>
-      <Button title="−" accessibilityLabel="Zoom out" variant="secondary" onPress={() => apply(withZoom(camera, camera.zoom / 1.3), true)} />
       <Button title="+" accessibilityLabel="Zoom in" variant="secondary" onPress={() => apply(withZoom(camera, camera.zoom * 1.3), true)} />
-      <Button title="Reset zoom" variant="quiet" onPress={() => apply({ zoom: 1, x: (viewWidth - layout.width) / 2, y: (canvasHeight - layout.height) / 2 }, true)} />
+      <Button title={Math.round(camera.zoom * 100) + '%'} accessibilityLabel="Reset zoom" variant="quiet" onPress={() => apply({ zoom: 1, x: (viewWidth - layout.width) / 2, y: (canvasHeight - layout.height) / 2 }, true)} />
+      <Button title="−" accessibilityLabel="Zoom out" variant="secondary" onPress={() => apply(withZoom(camera, camera.zoom / 1.3), true)} />
       <Button title="Fit" accessibilityLabel="Fit layout to screen" variant="quiet" onPress={() => apply(fit(viewWidth), true)} />
     </View>
   </View>;
 }
 
 const styles = StyleSheet.create({
-  root: { gap: spacing.xs },
-  viewport: { height: canvasHeight, borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
+  root: { flex: 1, gap: spacing.xs },
+  viewport: { flex: 1, borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
   world: { position: 'absolute', top: 0, left: 0, transformOrigin: 'top left' },
   fill: { flex: 1 },
   caption: { flex: 1, paddingHorizontal: 13, justifyContent: 'center', alignItems: 'center' },
   label: { fontFamily: fonts.heading, fontSize: 20 },
   line: { fontFamily: fonts.label, fontSize: 13, lineHeight: 17 },
-  controls: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  controls: { position: 'absolute', right: spacing.sm, bottom: spacing.sm, gap: spacing.xs },
 });

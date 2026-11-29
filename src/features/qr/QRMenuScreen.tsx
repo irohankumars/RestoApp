@@ -6,6 +6,9 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { Button, Copy, Heading, Panel, Screen } from '../../components/ui';
 import { localQrMatrix, saveLocalQr, shareLocalQr } from '../../services/qr-image.service';
 import { qrCodeService } from '../../services/qr.service';
+import { sharePublicMenu } from '../../services/public-menu.service';
+import { readPublishedMenu } from '../../services/supabase-menu.service';
+import { qrPayload } from '../../lib/qr';
 import { qrColors } from '../../theme/theme';
 import { useAction } from '../forms';
 import { useLocalData } from '../management/data';
@@ -31,22 +34,39 @@ export function QRMenuScreen() {
   const { data, error, reload } = useLocalData(qrCodeService.getOrCreate);
   const action = useAction();
   const [saved, setSaved] = useState(false);
+  const [remoteStatus, setRemoteStatus] = useState('');
   const router = useRouter();
   if (!data) return <Screen tabbed><LoadState error={error} retry={reload} /></Screen>;
+  let publicUrl: string | undefined;
+  let configurationError = '';
+  try { publicUrl = qrPayload(data.token); }
+  catch (cause) { configurationError = cause instanceof Error ? cause.message : 'Configure the public menu site.'; }
   return <Screen tabbed>
     <Heading title="Restaurant QR menu" description="One stable code for every table." />
     <Panel>
-      <QRImage token={data.token} />
+      {publicUrl && <QRImage token={data.token} />}
+      {!!configurationError && <Copy kind="attention">{configurationError}</Copy>}
       <Button title="Preview read-only menu" onPress={() => router.navigate({ pathname: '/local-menu', params: { token: data.token } })} />
-      <Button title="Save print-ready PNG" variant="secondary" disabled={action.busy} onPress={() => void action.run(async () => {
+      <Button title="Export menu for publication" variant="secondary" disabled={action.busy}
+        onPress={() => void action.run(() => sharePublicMenu(data.token))} />
+      {!!process.env.EXPO_PUBLIC_SUPABASE_URL && <Button title="Check Supabase publication" variant="secondary" disabled={action.busy}
+        onPress={() => {
+          setRemoteStatus('');
+          void action.run(async () => {
+            const menu = await readPublishedMenu(data.token);
+            setRemoteStatus(menu ? 'A menu is published in Supabase.' : 'No menu is published in Supabase for this QR.');
+          });
+        }} />}
+      {!!remoteStatus && <Copy>{remoteStatus}</Copy>}
+      <Button title="Save print-ready PNG" variant="secondary" disabled={action.busy || !publicUrl} onPress={() => void action.run(async () => {
         saveLocalQr(data.token, data.id);
         setSaved(true);
       })} />
-      <Button title="Share PNG" variant="secondary" disabled={action.busy}
+      <Button title="Share PNG" variant="secondary" disabled={action.busy || !publicUrl}
         onPress={() => void action.run(() => shareLocalQr(data.token, data.id))} />
       {saved && <Copy>PNG saved to RestoApp documents.</Copy>}
     </Panel>
-    <Copy kind="muted">This development code opens a local preview. Public website access will be available after hosting is configured.</Copy>
+    <Copy kind="muted">Publish a fresh menu export after changing dishes or availability.</Copy>
     {!!(error || action.error) && <Copy kind="error">{action.error || error}</Copy>}
   </Screen>;
 }

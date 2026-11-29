@@ -6,6 +6,8 @@ import { operationsSchema } from './migrations/operations';
 import { floorQrSchema } from './migrations/floor-qr';
 import { serviceResponsibilitySchema } from './migrations/service-responsibility';
 import { requestConsistencySchema } from './migrations/request-consistency';
+import { restaurantPlanSchema } from './migrations/restaurant-plan';
+import { operatingHoursSchema } from './migrations/operating-hours';
 
 let connection: Promise<SQLiteDatabase> | undefined;
 
@@ -32,6 +34,8 @@ export function getDatabase() {
         if (version <= 5) db.execSync(floorQrSchema);
         if (version <= 6) db.execSync(requestConsistencySchema);
         if (version <= 7) db.execSync(serviceResponsibilitySchema);
+        if (version <= 8) db.execSync(restaurantPlanSchema);
+        if (version <= 9) db.execSync(operatingHoursSchema);
       });
       return db;
     } catch (error) {

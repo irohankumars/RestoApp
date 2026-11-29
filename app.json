@@ -22,6 +22,17 @@
     "ios": {
       "bundleIdentifier": "com.irohankumars.restoapp",
       "supportsTablet": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "dee39ed0-b8bf-45c4-baa9-b02f6e7a2f91"
+      }
+    },
+    "owner": "rohankumars"
   }
 }

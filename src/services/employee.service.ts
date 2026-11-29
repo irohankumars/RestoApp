@@ -19,7 +19,7 @@ export interface EmployeeService {
 }
 
 const credentials = z.string().min(8, 'Use at least eight characters.').max(72, 'Use up to 72 characters.');
-const employeeInput = z.object({ name, email: z.string().trim().toLowerCase().pipe(z.email()), role: z.enum(roles) });
+const employeeInput = z.object({ name, email: z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address.')), role: z.enum(roles) });
 
 function editable(context: Scope, id: string) {
   if (id === context.actor) throw new Error('Manage your own account from account settings.');
@@ -45,6 +45,7 @@ export const employeeService: EmployeeService = {
 
         recordActivity(context, 'updated', 'employee', previous.id, { name: input.name, role: input.role });
       } else if (secret) {
+        if (employeeRepository.emailExists(context, input.email)) throw new Error('An account with this email already exists on this device.');
         const key = randomUUID();
         employeeRepository.create(context, key, {
           id: randomUUID(), full_name: input.name, email: input.email, ...secret,

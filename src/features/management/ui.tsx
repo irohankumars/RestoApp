@@ -77,13 +77,15 @@ export function useSheetTransition() {
   return { visible, afterDismiss, onDismiss };
 }
 
-export function Sheet({ title, close, busy, visible = true, onDismiss, footer, children }: PropsWithChildren<{
-  title: string; close: () => void; busy?: boolean; visible?: boolean; onDismiss?: () => void; footer?: ReactNode;
+export function Sheet({ title, close, busy, visible = true, onDismiss, footer, bottom = false, children }: PropsWithChildren<{
+  title: string; close: () => void; busy?: boolean; visible?: boolean; onDismiss?: () => void; footer?: ReactNode; bottom?: boolean;
 }>) {
   const { colors } = useTheme();
-  return <Modal visible={visible} onDismiss={onDismiss} animationType="slide" presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
+  return <Modal visible={visible} onDismiss={onDismiss} animationType="slide" transparent={bottom} presentationStyle={bottom ? 'overFullScreen' : Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'}
     onRequestClose={() => { if (!busy) close(); }}>
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]}>
+    <View style={bottom ? { flex: 1, justifyContent: 'flex-end' } : styles.fill}>
+      {bottom && <Pressable style={styles.fill} accessibilityLabel="Dismiss sheet" onPress={busy ? undefined : close} />}
+    <SafeAreaView style={[bottom ? { height: '65%', borderTopWidth: 1, borderColor: colors.border } : styles.fill, { backgroundColor: colors.background }]}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheet}>
           <View style={styles.between}>
@@ -95,6 +97,7 @@ export function Sheet({ title, close, busy, visible = true, onDismiss, footer, c
         {footer && <View style={[styles.footer, { backgroundColor: colors.background, borderColor: colors.border }]}>{footer}</View>}
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </View>
   </Modal>;
 }
 

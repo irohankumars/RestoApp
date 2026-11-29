@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Copy, Heading, Screen } from '../../components/ui';
@@ -8,11 +8,10 @@ import {
 } from '../../lib/floor-plan';
 import type { DiningTable, Section } from '../../lib/management';
 import { createFloorElement, duplicateFloorElement, floorPlanService } from '../../services/floor-plan.service';
-import { spacing } from '../../theme/theme';
+import { spacing, useTheme } from '../../theme/theme';
 import { useAction } from '../forms';
 import { commit, useLocalData } from '../management/data';
-import { Chips, confirmAction, LoadState, Toggle } from '../management/ui';
-import { localTime } from '../operations/navigation';
+import { Chips, confirmAction, LoadState, Sheet, Toggle } from '../management/ui';
 import { ComponentLibrary, ElementProperties } from './ComponentLibrary';
 import { PlanCanvas } from './PlanCanvas';
 
@@ -52,16 +51,20 @@ function Designer({ section, sections, choose, leave, data }: {
 }) {
   const [saved, setSaved] = useState(() => copyLayout(data.draft ?? data.published ?? emptyLayout));
   const [draftId, setDraftId] = useState(data.draft?.id ?? null);
-  const [savedAt, setSavedAt] = useState(data.draft?.modified_at ?? data.published?.modified_at);
-  const [publishedAt, setPublishedAt] = useState(data.published?.published_at);
   const [history, setHistory] = useState<UndoHistory>(() => ({ past: [], present: saved, future: [] }));
   const [selected, setSelected] = useState('');
+  const [group, setGroup] = useState<string[]>([]);
+  const [multi, setMulti] = useState(false);
+  const [locked, setLocked] = useState<string[]>([]);
   const [library, setLibrary] = useState(false);
   const [properties, setProperties] = useState(false);
   const [preview, setPreview] = useState(false);
   const [grid, setGrid] = useState(true);
   const [snap, setSnap] = useState(true);
-  const [moving, setMoving] = useState(false);
+  const { colors } = useTheme();
+  const [tool, setTool] = useState<'sections' | 'canvas'>();
+  const [saveError, setSaveError] = useState('');
+  const [saving, setSaving] = useState(false);
   const action = useAction();
   const layout = history.present;
   const dirty = layout !== saved;
@@ -69,23 +72,54 @@ function Designer({ section, sections, choose, leave, data }: {
   const placed = new Set(layout.elements.map((element) => element.tableKey));
   const overlap = useMemo(() => significantOverlap(layout), [layout]);
 
+  useEffect(() => {
+    if (!dirty || saving || saveError || action.busy) return;
+    const timer = setTimeout(() => {
+      setSaving(true);
+      void floorPlanService.saveDraft(section, layout, draftId).then((id) => {
+        setDraftId(id);
+        setSaved(layout);
+      }).catch((error: unknown) => {
+        setSaveError(error instanceof Error ? error.message : 'Draft could not be saved.');
+      }).finally(() => setSaving(false));
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [action.busy, dirty, draftId, layout, saveError, saving, section]);
+
   function go(next: () => void) {
+    if (saving || action.busy) return;
     if (!dirty) { next(); return; }
-    confirmAction('Discard unsaved changes?', 'Your last saved draft will remain available.', 'Discard', next);
+    void action.run(async () => {
+      const id = await floorPlanService.saveDraft(section, layout, draftId);
+      setDraftId(id);
+      setSaved(layout);
+      next();
+    });
   }
 
-  const select = useCallback((element: FloorElement) => setSelected(element.id), []);
+  const select = useCallback((element: FloorElement) => {
+    setSelected(element.id);
+    if (multi) setGroup((current) => current.includes(element.id) ? current.filter((id) => id !== element.id) : [...current, element.id]);
+  }, [multi]);
   const move = useCallback((element: FloorElement, dx: number, dy: number) => {
     setSelected(element.id);
     setHistory((previous) => {
       const present = previous.present;
       const snapPosition = (value: number, dimension: number) =>
         Math.min(1, Math.max(0, snap ? Math.round(value / 40) * 40 / dimension : value / dimension));
-      const next = constrainElement({ ...element, x: snapPosition(element.x * present.width + dx, present.width),
-        y: snapPosition(element.y * present.height + dy, present.height) }, present);
-      return revise(previous, { ...present, elements: present.elements.map((entry) => entry.id === next.id ? next : entry) });
+      const moving = multi && group.includes(element.id) ? group : [element.id];
+      const align = (value: number, axis: 'x' | 'y', size: number) => {
+        const neighbors = present.elements.filter((entry) => !moving.includes(entry.id));
+        const match = neighbors.find((entry) => Math.abs(entry[axis] * size - value) <= 12);
+        return match?.[axis] ?? snapPosition(value, size);
+      };
+      const x = align(element.x * present.width + dx, 'x', present.width);
+      const y = align(element.y * present.height + dy, 'y', present.height);
+      return revise(previous, { ...present, elements: present.elements.map((entry) => moving.includes(entry.id) && !locked.includes(entry.id)
+        ? constrainElement({ ...entry, x: entry.x + x - element.x, y: entry.y + y - element.y }, present)
+        : entry) });
     });
-  }, [snap]);
+  }, [group, locked, multi, snap]);
 
   function addElement(element: FloorElement) {
     setSelected(element.id);
@@ -124,69 +158,59 @@ function Designer({ section, sections, choose, leave, data }: {
     setProperties(false);
   }
 
-  function saveDraft() {
-    return commit(async () => {
-      const id = await floorPlanService.saveDraft(section, layout, draftId);
-      setDraftId(id);
-      setSaved(layout);
-      setSavedAt(new Date().toISOString());
-    });
-  }
-
   function publish() {
     return commit(async () => {
       await floorPlanService.publish(section, layout, draftId);
       setDraftId(null);
       setSaved(layout);
-      const time = new Date().toISOString();
-      setSavedAt(time);
-      setPublishedAt(time);
       setPreview(false);
     });
   }
 
-  return <Screen tabbed scrollEnabled={!moving}>
-    <Heading title={preview ? 'Layout preview' : 'Layout designer'}
-      description={dirty ? 'Unsaved changes' : draftId ? 'Saved draft' : 'No unsaved changes'} />
-    <Copy kind="muted">{[savedAt ? 'Modified ' + localTime(savedAt) : 'Draft has not been saved',
-      publishedAt ? 'Published ' + localTime(publishedAt) : 'No published layout'].join(' · ')}</Copy>
-    <Chips label="Section" value={section} onChange={(id) => { if (id !== section) go(() => choose(id)); }}
-      choices={sections.map((entry) => ({ value: entry.id, label: entry.name }))} />
-    {!preview && <>
-      <Chips label="Canvas size" value={layout.width + 'x' + layout.height} choices={sizes} onChange={(value) => {
-        const [width, height] = value.split('x').map(Number);
-        setHistory((previous) => {
-          const next = { width, height, elements: previous.present.elements.map((element) => constrainElement(element, { width, height })) };
-          return revise(previous, next);
-        });
-      }} />
-      <View style={styles.actions}>
-        <Button title="Undo" variant="quiet" disabled={!history.past.length} onPress={() => setHistory(undoLayout)} />
-        <Button title="Redo" variant="quiet" disabled={!history.future.length} onPress={() => setHistory(redoLayout)} />
+  return <View style={[styles.workspace, { backgroundColor: colors.background }]}>
+    <View style={styles.actions}>
+      <Button title="‹" accessibilityLabel="Back to published plan" variant="quiet" onPress={() => go(leave)} />
+      <View style={styles.title}><Copy kind="label">Floor Plan</Copy>
+        <Copy kind="muted">{preview ? 'Preview' : saving ? 'Saving draft' : dirty ? 'Unsaved draft' : 'Draft saved'}</Copy>
       </View>
-      <Toggle label="Show alignment grid" value={grid} onChange={setGrid} />
-      <Toggle label="Snap to grid" value={snap} onChange={setSnap} />
-    </>}
-    <PlanCanvas key={layout.width + 'x' + layout.height} layout={layout} selected={preview ? undefined : selected}
-      grid={grid && !preview} editing={!preview} onSelect={preview ? undefined : select} onMove={move} onGesture={setMoving} />
-    {overlap && <Copy kind="attention">Some components overlap. Zoom in to check their placement.</Copy>}
+      <Button title="↶" accessibilityLabel="Undo" variant="quiet" disabled={!history.past.length || preview} onPress={() => setHistory(undoLayout)} />
+      <Button title="↷" accessibilityLabel="Redo" variant="quiet" disabled={!history.future.length || preview} onPress={() => setHistory(redoLayout)} />
+      <Button title={preview ? 'Publish' : 'Preview'} disabled={dirty || saving} loading={action.busy}
+        onPress={() => preview ? confirmAction('Publish this section?', 'The shared layout will update.', 'Publish', () => void action.run(publish)) : setPreview(true)} />
+    </View>
+    <PlanCanvas layout={layout} selected={preview ? undefined : selected}
+      containers={[{ id: section, title: sections.find((entry) => entry.id === section)?.name ?? '', x: 0, y: 0, width: layout.width, height: layout.height }]}
+      selection={preview ? undefined : new Set(group)} locked={new Set(locked)}
+      grid={grid && !preview} editing={!preview} onSelect={preview ? undefined : select} onMove={move} />
+    {preview ? <Button title="Continue editing" variant="quiet" onPress={() => setPreview(false)} /> : <View style={styles.actions}>
+      {current ? <>
+        <Button title={locked.includes(current.id) ? "Unlock" : "Lock"} variant="quiet" onPress={() => setLocked((items) => items.includes(current.id) ? items.filter((id) => id !== current.id) : [...items, current.id])} />
+        <Button title="Properties" disabled={locked.includes(current.id)} variant="quiet" onPress={() => setProperties(true)} />
+        <Button title="Deselect" variant="quiet" onPress={() => { setSelected(''); setGroup([]); }} />
+      </> : <>
+        <Button title="Elements" variant="quiet" onPress={() => setLibrary(true)} />
+        <Button title="Sections" variant="quiet" onPress={() => setTool('sections')} />
+        <Button title="Canvas" variant="quiet" onPress={() => setTool('canvas')} />
+      </>}
+    </View>}
     {!!action.error && <Copy kind="error">{action.error}</Copy>}
-    {!preview && <>
-      <View style={styles.actions}>
-        <Button title="Component library" variant="secondary" onPress={() => setLibrary(true)} />
-        {current && <Button title="Properties" variant="secondary" onPress={() => setProperties(true)} />}
-      </View>
-      {current && <Copy kind="muted">{'Selected: ' + current.label}</Copy>}
-      <Button title="Save draft" variant="secondary" loading={action.busy} onPress={() => void action.run(saveDraft)} />
-      {dirty && <Button title="Discard unsaved changes" variant="quiet" disabled={action.busy} onPress={() => go(() => {
-        setHistory({ past: [], present: saved, future: [] });
-        setSelected('');
-      })} />}
-    </>}
-    <Button title={preview ? 'Continue designing' : 'Preview layout'} variant="secondary" onPress={() => setPreview(!preview)} disabled={action.busy} />
-    <Button title="Publish layout" loading={action.busy} onPress={() => confirmAction('Publish this layout?',
-      'Owners and servers will see the updated plan immediately on this device.', 'Publish', () => void action.run(publish))} />
-    <Button title="Back to live floor" variant="quiet" disabled={action.busy} onPress={() => go(leave)} />
+    {!!saveError && <Button title="Retry draft save" variant="danger" onPress={() => setSaveError('')} />}
+    {tool && <Sheet bottom title={tool === 'sections' ? 'Sections' : 'Canvas'} close={() => setTool(undefined)}>
+      {tool === 'sections' ? <Chips label="Section" value={section} onChange={(id) => {
+        if (id !== section) go(() => choose(id));
+        setTool(undefined);
+      }} choices={sections.map((entry) => ({ value: entry.id, label: entry.name }))} /> : <>
+        <Chips label="Canvas size" value={layout.width + 'x' + layout.height} choices={sizes} onChange={(value) => {
+          const [width, height] = value.split('x').map(Number);
+          setHistory((previous) => revise(previous, { width, height,
+            elements: previous.present.elements.map((element) => constrainElement(element, { width, height })) }));
+        }} />
+        <Toggle label="Show alignment grid" value={grid} onChange={setGrid} />
+        <Toggle label="Multi-select" value={multi} onChange={(value) => { setMulti(value); setGroup([]); }} />
+        <Toggle label="Snap to grid" value={snap} onChange={setSnap} />
+        {overlap && <Copy kind="attention">Some components overlap. Check their placement before publishing.</Copy>}
+      </>}
+    </Sheet>}
     {library && <ComponentLibrary tables={data.tables.filter((table) => !placed.has(table.id))}
       sections={sections} add={add} reuse={reuse} close={() => setLibrary(false)} />}
     {properties && current && <ElementProperties element={current} section={section} sections={sections} layout={layout}
@@ -199,7 +223,7 @@ function Designer({ section, sections, choose, leave, data }: {
         setSelected('');
         setProperties(false);
       })} />}
-  </Screen>;
+  </View>;
 }
 
-const styles = StyleSheet.create({ actions: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' } });
+const styles = StyleSheet.create({ workspace: { flex: 1, padding: spacing.sm }, title: { flex: 1 }, actions: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' } });

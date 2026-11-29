@@ -1,4 +1,4 @@
 const { defineConfig } = require('eslint/config');
 const expo = require('eslint-config-expo/flat');
 
-module.exports = defineConfig([...expo, { ignores: ['dist/**', 'android/**'] }]);
+module.exports = defineConfig([...expo, { ignores: ['dist/**', 'android/**', 'floor-editor-web/upstream/**'] }]);

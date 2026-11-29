@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Keyboard } from 'react-native';
 
 import { Button, Copy } from '../../components/ui';
 import type { Employee } from '../../lib/management';
@@ -8,13 +9,20 @@ import { useAction } from '../forms';
 import { commit } from './data';
 import { Chips, confirmAction, Editor, Input, Sheet, useSheetTransition } from './ui';
 
-export function EmployeeEditor({ employee, close }: { employee: Employee | null; close: () => void }) {
+export function EmployeeEditor({ employee, close, saved }: { employee: Employee | null; close: () => void; saved: (message: string) => void }) {
   const [name, setName] = useState(employee?.full_name ?? '');
   const [email, setEmail] = useState(employee?.email ?? '');
   const [role, setRole] = useState<Role>(employee?.role ?? 'server');
   const [password, setPassword] = useState('');
-  return <Editor title={employee ? 'Edit employee' : 'Add employee'} close={close}
-    save={() => commit(() => employeeService.save(employee?.user_id ?? null, { name, email, role, password }), close)}>
+  return <Editor title={employee ? 'Edit employee' : 'Add employee'} close={close} sticky
+    submitLabel={employee ? 'Save changes' : 'Add employee'}
+    save={() => {
+      Keyboard.dismiss();
+      return commit(() => employeeService.save(employee?.user_id ?? null, { name, email, role, password }), () => {
+        saved(employee ? 'Employee updated.' : 'Employee added. They can sign in on this device.');
+        close();
+      });
+    }}>
     <Input label="Full name" value={name} onChangeText={setName} autoCapitalize="words" maxLength={100} />
     <Input label="Email address" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
     <Chips label="Role" choices={[{ value: 'server', label: 'Server' }, { value: 'owner', label: 'Owner' }]}

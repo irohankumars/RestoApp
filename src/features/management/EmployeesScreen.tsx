@@ -18,6 +18,7 @@ export function EmployeesScreen() {
   const [editor, setEditor] = useState<Employee | null>();
   const [reset, setReset] = useState<Employee>();
   const [query, setQuery] = useState('');
+  const [notice, setNotice] = useState('');
   if (!data) return <LoadState error={error} retry={reload} />;
 
   const employee = data.employees.find((item) => item.user_id === selected);
@@ -27,7 +28,8 @@ export function EmployeesScreen() {
   return <Screen tabbed>
     <Heading title="Restaurant team" description="Manage local accounts, and roles." />
     {!!error && <Copy kind="error">{error}</Copy>}
-    <Button title="Add employee" onPress={() => setEditor(null)} />
+    <Button title="Add employee" onPress={() => { setNotice(''); setEditor(null); }} />
+    {!!notice && <Copy>{notice}</Copy>}
     <Input label="Find an employee" value={query} onChangeText={setQuery} placeholder="Name or email" />
     {!people.length && <Copy kind="muted">No employees match your search.</Copy>}
     {!!people.length && <Panel>
@@ -40,7 +42,7 @@ export function EmployeesScreen() {
       close={() => setSelected('')}
       edit={() => { setSelected(''); setEditor(employee); }}
       reset={() => { setSelected(''); setReset(employee); }} />}
-    {(editor !== undefined || add === 'employee') && <EmployeeEditor employee={editor ?? null} close={() => {
+    {(editor !== undefined || add === 'employee') && <EmployeeEditor employee={editor ?? null} saved={setNotice} close={() => {
       setEditor(undefined);
       if (add) router.setParams({ add: '' });
     }} />}

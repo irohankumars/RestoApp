@@ -3,6 +3,9 @@ import type { Scope } from './scope.repository';
 import type { Role } from '../lib/workspace';
 
 export const employeeRepository = {
+  emailExists({ db }: Scope, email: string) {
+    return !!db.getFirstSync('SELECT 1 FROM accounts WHERE email=?', email);
+  },
   create({ db, restaurant }: Scope, id: string, account: Account, role: Role, now: string) {
     db.runSync('INSERT INTO accounts(id,full_name,email,salt,password_hash) VALUES (?,?,?,?,?)',
       account.id, account.full_name, account.email, account.salt, account.password_hash);

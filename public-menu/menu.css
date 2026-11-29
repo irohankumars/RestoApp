@@ -1,0 +1,8 @@
+:root { color-scheme: light dark; font: 1rem system-ui, sans-serif; }
+body { margin: 0; }
+main { max-width: 48rem; margin: auto; padding: 1rem; }
+header { display: flex; align-items: center; gap: 1rem; }
+img { width: 5rem; height: 5rem; object-fit: cover; border-radius: .5rem; }
+article { display: flex; align-items: start; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid GrayText; }
+h3, article p { margin: 0 0 .25rem; }
+article p:last-child { margin-bottom: 0; }

@@ -1,0 +1,25 @@
+{
+  "restaurant": { "name": "Fictional Staging Cafe", "logo": null },
+  "categories": [
+    { "id": "mains", "name": "Mains" },
+    { "id": "drinks", "name": "Drinks" }
+  ],
+  "foods": [
+    {
+      "category_id": "mains",
+      "name": "Lemon Rice Bowl",
+      "description": "Rice with lemon and seasonal vegetables.",
+      "price_paise": 14500,
+      "available": true,
+      "image": null
+    },
+    {
+      "category_id": "drinks",
+      "name": "Mint Lime Cooler",
+      "description": "A chilled lime and mint drink.",
+      "price_paise": 8500,
+      "available": false,
+      "image": null
+    }
+  ]
+}

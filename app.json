@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "RestoApp",
+    "slug": "restoapp",
+    "version": "0.1.0",
+    "scheme": "restoapp",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "android": {
+      "package": "com.irohankumars.restoapp"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-status-bar",
+      "expo-sharing"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.irohankumars.restoapp",
+      "supportsTablet": true
+    }
+  }
+}

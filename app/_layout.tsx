@@ -1,0 +1,53 @@
+import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
+import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
+import { Outfit_600SemiBold } from '@expo-google-fonts/outfit/600SemiBold';
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+
+import { Button, Heading, LoadingScreen, Screen } from '../src/components/ui';
+import { AuthProvider, useAuth } from '../src/lib/auth';
+import { permissions } from '../src/lib/workspace';
+import { ThemeProvider, useTheme } from '../src/theme/theme';
+
+function Routes() {
+  const { colors, mode, ready } = useTheme();
+  const auth = useAuth();
+  const [fontsLoaded, fontError] = useFonts({ DMSans_400Regular, DMSans_600SemiBold, Outfit_600SemiBold });
+  const membership = auth.workspace?.data?.membership;
+
+  if (!ready || (!fontsLoaded && !fontError)) return <LoadingScreen />;
+  if (auth.startupError) return <Screen>
+    <Heading title="Local storage unavailable" description="Try opening your workspace again." />
+    <Button title="Try again" onPress={auth.retryStartup} />
+  </Screen>;
+  if (!auth.ready) return <LoadingScreen />;
+
+  return <>
+    <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+      <Stack.Screen name="index" />
+      <Stack.Protected guard={!auth.session} redirectTo="/">
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!auth.session && !!auth.workspace?.data && !auth.workspace.data.hasMembership}>
+        <Stack.Screen name="setup" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!membership && permissions[membership.role].manageRestaurant} redirectTo="/">
+        <Stack.Screen name="(owner)" />
+      </Stack.Protected>
+      <Stack.Protected guard={membership?.role === 'server'} redirectTo="/">
+        <Stack.Screen name="(server)" />
+      </Stack.Protected>
+    </Stack>
+  </>;
+}
+
+export default function RootLayout() {
+  return <ThemeProvider><AuthProvider><Routes /></AuthProvider></ThemeProvider>;
+}
+
+
+
+
+

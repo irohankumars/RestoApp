@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { Button, Copy, Panel } from '../../components/ui';
 import type { DiningTable, Section } from '../../lib/management';
-import { sectionService, tableService } from '../../services/floor.service';
+import { remoteSections as sectionService, remoteTables as tableService } from '../../services/remote-floor.service';
 import { useAction } from '../forms';
 import { commit } from './data';
 import { Chips, confirmAction, Editor, Input, Reorder, Sheet, Toggle, useSheetTransition } from './ui';

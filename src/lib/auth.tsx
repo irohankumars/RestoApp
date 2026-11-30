@@ -1,9 +1,8 @@
 import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
 
-import { authService, type Session } from '../services/auth.service';
-import { restaurantService } from '../services/restaurant.service';
+import { currentRemoteSession, remoteAuth, requireRemoteSession, saveRemoteSession, signOutRemote } from './remote-session';
 import type { Workspace } from './workspace';
-import { authStage } from './auth-trace';
+type Session = { userId: string };
 
 type WorkspaceState = { userId: string; data?: Workspace; error?: string };
 
@@ -22,14 +21,14 @@ function useAuthState() {
 
   useEffect(() => {
     let active = true;
-    authService.restore().then(async (saved) => {
-      const restored = saved ? await restaurantService.workspace(saved.userId)
-        .then((data): WorkspaceState => ({ userId: saved.userId, data }))
-        .catch((): WorkspaceState => ({ userId: saved.userId, error: 'Could not load the local restaurant workspace.' }))
+    currentRemoteSession().then(async (saved) => {
+      const restored = saved ? await remoteAuth().workspace(saved)
+        .then((data): WorkspaceState => ({ userId: saved.user.id, data }))
+        .catch((): WorkspaceState => ({ userId: saved.user.id, error: 'Could not load the restaurant workspace.' }))
         : null;
       if (!active) return;
       setWorkspace(restored);
-      setSession(saved);
+      setSession(saved ? { userId: saved.user.id } : null);
       setReady(true);
     }).catch(() => {
       if (active) setStartupError(true);
@@ -40,11 +39,19 @@ function useAuthState() {
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    restaurantService.workspace(userId).then((data) => {
+    currentRemoteSession().then(async (activeSession) => {
+      if (!activeSession || activeSession.user.id !== userId) {
+        if (active) {
+          setSession(null);
+          setWorkspace(null);
+        }
+        return;
+      }
+      const data = await remoteAuth().workspace(activeSession);
       if (active) setWorkspace({ userId, data });
     }).catch(() => {
       if (active) setWorkspace((previous) => previous?.userId === userId && previous.data
-        ? previous : { userId, error: 'Could not load the local restaurant workspace.' });
+        ? previous : { userId, error: 'Could not load the restaurant workspace.' });
     });
     return () => { active = false; };
   }, [revision, userId]);
@@ -63,31 +70,40 @@ function useAuthState() {
     setRevision((previous) => previous + 1);
   }
 
-  async function register(input: Parameters<typeof authService.register>[0]) {
-    setSession(await authService.register(input));
+  async function register(input: { email: string; password: string; fullName: string }) {
+    const client = remoteAuth();
+    if (__DEV__) console.info('[restoapp-auth] signup configuration validated');
+    const result = await client.register(input.email, input.password, input.fullName);
+    if (__DEV__) console.info('[restoapp-auth] signup accepted', { confirmationRequired: result.confirmationRequired });
+    if (result.session) {
+      const saved = await saveRemoteSession(result.session);
+      setSession({ userId: saved.user.id });
+    }
+    return result.confirmationRequired;
   }
 
-  async function login(input: Parameters<typeof authService.login>[0]) {
-    const authenticated = await authService.loginWithWorkspace(input);
-    setWorkspace({ userId: authenticated.session.userId, data: authenticated.workspace });
-    setSession(authenticated.session);
-    authStage('AuthProvider state', 'queued');
+  async function login(input: { email: string; password: string }) {
+    const saved = await saveRemoteSession(await remoteAuth().signIn(input.email, input.password));
+    setSession({ userId: saved.user.id });
   }
 
   async function signOut() {
-    await authService.signOut();
-    setSession(null);
-    setWorkspace(null);
+    try {
+      await signOutRemote();
+    } finally {
+      if (!await currentRemoteSession().catch(() => null)) {
+        setSession(null);
+        setWorkspace(null);
+      }
+    }
   }
 
-  async function resetLocalData() {
-    await authService.resetLocalData();
-    setSession(null);
-    setWorkspace(null);
+  async function createRestaurant(input: Parameters<ReturnType<typeof remoteAuth>['createRestaurant']>[1]) {
+    await remoteAuth().createRestaurant(await requireRemoteSession(), input);
+    reloadWorkspace();
   }
-
   return {
-    ready, startupError, retryStartup, session, register, login, signOut, resetLocalData, reloadWorkspace, refreshWorkspace,
+    ready, startupError, retryStartup, session, register, login, signOut, createRestaurant, reloadWorkspace, refreshWorkspace,
     workspace: workspace && workspace.userId === userId ? workspace : null,
   };
 }

@@ -1,0 +1,5 @@
+.verification { max-width: 34rem; margin: 12vh auto 0; text-align: center; }
+.verification h1 { font-size: clamp(2rem, 7vw, 3rem); margin: 1rem 0; }
+.brand, .check { color: var(--accent); font-weight: 600; }
+.check { font-size: 3rem; }
+#confirm { font: inherit; color: var(--bg); background: var(--accent); border: 0; border-radius: .65rem; padding: .75rem 1rem; margin-top: 1rem; cursor: pointer; }

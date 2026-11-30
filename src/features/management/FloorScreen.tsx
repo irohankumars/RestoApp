@@ -6,19 +6,22 @@ import { EmptyState } from '../../components/EmptyState';
 import { Button, Copy, Heading, Panel, Screen } from '../../components/ui';
 import { NavigationRow } from '../../components/NavigationRow';
 import type { DiningTable, Section } from '../../lib/management';
-import { filterTables, tableService } from '../../services/floor.service';
-import { outstanding, type LiveTable } from '../../lib/operations';
-import { tableSessionService } from '../../services/operations.service';
+import { filterTables } from '../../lib/table-filters';
 import { elapsed, serviceRoute, useServiceClock } from '../operations/navigation';
 import { useLocalData } from './data';
 import { SectionEditor, SectionsSheet, TableEditor } from './FloorEditors';
 import { Chips, Input, LoadState } from './ui';
 
-async function loadFloor() {
-  const [floor, live] = await Promise.all([tableService.floor(), tableSessionService.tables()]);
-  return { ...floor, live };
-}
+import { remoteFloorService } from '../../services/remote-floor.service';
 
+async function loadFloor() {
+  const floor = await remoteFloorService.editor();
+  const tables = floor.tables.map((table): DiningTable => ({
+    ...table, is_active: table.active ? 1 : 0, section_active: floor.sections.find((s) => s.id === table.section_id)?.is_active ?? 0,
+    display_order: 0, x: 0.5, y: 0.5,
+  }));
+  return { ...floor, tables };
+}
 export function FloorScreen({ onExit }: { onExit: () => void }) {
   const { data, error, reload } = useLocalData(loadFloor);
   const { add, edit } = useLocalSearchParams<{ add?: string; edit?: string }>();
@@ -30,11 +33,12 @@ export function FloorScreen({ onExit }: { onExit: () => void }) {
   const [sectionEditor, setSectionEditor] = useState<Section | null>();
   const [tableEditor, setTableEditor] = useState<DiningTable | null>();
   const now = useServiceClock();
+
   if (!data) return <LoadState error={error} retry={reload} />;
 
   const current = data.sections.find((item) => item.id === section)?.id ?? data.sections[0]?.id ?? '';
   const sectionFilter = section ? current : '';
-  const live = new Map(data.live.map((entry) => [entry.table.id, entry]));
+  const live = new Map(data.live.tables.map((entry) => [entry.id, entry.session]));
   const assignedEdit = edit ? data.tables.find((entry) => entry.id === edit) : undefined;
   const open = (entry: DiningTable) => router.navigate(serviceRoute('owner', entry.id));
   const sectionNames = new Map(data.sections.map((item) => [item.id, item.name]));
@@ -71,8 +75,7 @@ export function FloorScreen({ onExit }: { onExit: () => void }) {
       {list.length > 0 && <Panel>
         {list.map((table, index) => <NavigationRow key={table.id} icon={MapIcon} title={table.name}
           detail={[sectionNames.get(table.section_id), table.seats + ' seats',
-            live.get(table.id)?.state,
-            live.get(table.id)?.session ? describeVisit(live.get(table.id)!, now) : null].filter(Boolean).join(' · ')}
+            live.get(table.id) ? 'Occupied · ' + elapsed(live.get(table.id)!.started, now) : null].filter(Boolean).join(' · ')}
           last={index === list.length - 1} onPress={() => open(table)} />)}
       </Panel>}
       <Button title="Add table" onPress={() => setTableEditor(null)} />
@@ -86,11 +89,4 @@ export function FloorScreen({ onExit }: { onExit: () => void }) {
     {showTableEditor && <TableEditor table={tableEditor ?? assignedEdit ?? null} sections={data.sections}
       initialSection={current} close={closeTable} />}
   </Screen>;
-}
-
-
-function describeVisit(entry: LiveTable, now: number) {
-  if (!entry.session) return null;
-  return entry.session.guests + ' guests · ' + elapsed(entry.session.started_at, now)
-    + ' · ' + entry.orders + ' active orders · ' + outstanding(entry.quantities) + ' outstanding';
 }

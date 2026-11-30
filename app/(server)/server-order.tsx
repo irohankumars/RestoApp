@@ -1,1 +1,1 @@
-export { OrderDetailScreen as default } from '../../src/features/operations/OrderDetailScreen';
+export { RemoteServiceScreen as default } from '../../src/features/operations/RemoteServiceScreen';

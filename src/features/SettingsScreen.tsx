@@ -1,19 +1,13 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { Building2, LogOut, Monitor, Moon, Sun, Trash2, UserRound, Users, RotateCcw, QrCode, CreditCard } from 'lucide-react-native';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Building2, LogOut, Monitor, Moon, Sun, UserRound, Users, QrCode, CreditCard } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { NavigationRow } from '../components/NavigationRow';
 import { Copy, LoadingScreen, Panel, Screen } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { fonts, spacing, useTheme } from '../theme/theme';
 import type { ThemePreference } from '../theme/preferences';
-import { demoOwnerId } from '../lib/demo';
-import { loadPartialServingDemo } from '../services/operations.service';
-import { clearOrderDrafts } from './operations/drafts';
-import { refreshManagement } from './management/data';
-import { demoLogin, restoreDemo } from '../services/demo.service';
-import { resetMedia } from '../services/media.service';
 import { useAction } from './forms';
 import { moreModules } from './navigation';
 
@@ -25,7 +19,7 @@ const choices = [
 
 export function SettingsScreen() {
   const router = useRouter();
-  const { workspace, session, signOut, resetLocalData } = useAuth();
+  const { workspace, signOut } = useAuth();
   const { colors, preference, setMode } = useTheme();
   const account = useAction();
   const appearance = useAction();
@@ -33,13 +27,6 @@ export function SettingsScreen() {
   if (!data?.membership) return <LoadingScreen />;
 
   const { restaurant, role } = data.membership;
-
-  function confirmReset() {
-    Alert.alert('Clear local data?', 'All accounts and restaurants on this device will be deleted. Your theme preference will be kept.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Clear data', style: 'destructive', onPress: () => void account.run(async () => { await resetLocalData(); resetMedia(); await clearOrderDrafts(); }) },
-    ], { cancelable: true });
-  }
 
   return <Screen tabbed>
     <View style={styles.section}>
@@ -100,26 +87,7 @@ export function SettingsScreen() {
     </View>}
     <Panel>
       <NavigationRow title={account.busy ? 'Working...' : 'Sign out'} icon={LogOut} disabled={account.busy}
-        onPress={() => void account.run(signOut)} last={!__DEV__ || role !== 'owner'} />
-      {__DEV__ && role === 'owner' && <NavigationRow title="Clear local development data" icon={Trash2} disabled={account.busy}
-        onPress={confirmReset} destructive />}
-      {__DEV__ && session?.userId === demoOwnerId && <NavigationRow title="Load partial-serving sample" icon={RotateCcw}
-        disabled={account.busy} onPress={() => Alert.alert('Load sample visit?', 'Adds a demo order with seven served and three outstanding.', [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Load sample', onPress: () => void account.run(async () => {
-            await loadPartialServingDemo();
-            refreshManagement();
-            Alert.alert('Sample ready', 'Open table I1 from the floor plan or sign in as the demo server.');
-          }) },
-        ])} />}
-      {__DEV__ && role === 'owner' && <NavigationRow title="Restore demo workspace" icon={RotateCcw} disabled={account.busy}
-        onPress={() => Alert.alert('Restore demo workspace?', 'Sample data is added to a separate local account.', [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Restore', onPress: () => void account.run(async () => {
-            await restoreDemo();
-            Alert.alert('Demo workspace ready', demoLogin.email + '\nPassword: ' + demoLogin.password);
-          }) },
-        ])} last />}
+        onPress={() => void account.run(signOut)} last />
     </Panel>
     {account.error && <Copy kind="error">{account.error}</Copy>}
     <Copy kind="muted">{'RestoApp ' + (Constants.expoConfig?.version ?? '0.1.0')}</Copy>

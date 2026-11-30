@@ -10,6 +10,7 @@ import { AuthProvider, useAuth } from '../src/lib/auth';
 import { permissions } from '../src/lib/workspace';
 import { ThemeProvider, useTheme } from '../src/theme/theme';
 
+
 function Routes() {
   const { colors, mode, ready } = useTheme();
   const auth = useAuth();
@@ -18,7 +19,7 @@ function Routes() {
 
   if (!ready || (!fontsLoaded && !fontError)) return <LoadingScreen />;
   if (auth.startupError) return <Screen>
-    <Heading title="Local storage unavailable" description="Try opening your workspace again." />
+    <Heading title="Could not restore your session" description="Check your connection and try again." />
     <Button title="Try again" onPress={auth.retryStartup} />
   </Screen>;
   if (!auth.ready) return <LoadingScreen />;

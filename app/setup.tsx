@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { Button, Copy, Field, Heading, Screen } from '../src/components/ui';
 import { useAction } from '../src/features/forms';
 import { useAuth } from '../src/lib/auth';
-import { restaurantService } from '../src/services/restaurant.service';
 
 const schema = z.object({
   name: z.string().trim().min(2, 'Enter your restaurant name.').max(100),
@@ -16,19 +15,18 @@ const schema = z.object({
 });
 
 export default function Setup() {
-  const { reloadWorkspace, signOut } = useAuth();
+  const { createRestaurant, signOut } = useAuth();
   const action = useAction();
   const { control, handleSubmit } = useForm({
     resolver: zodResolver(schema), defaultValues: { name: '', type: '', phone: '', address: '' },
   });
 
   const submit = handleSubmit((values) => action.run(async () => {
-    await restaurantService.create(values);
-    reloadWorkspace();
+    await createRestaurant(values);
   }));
 
   return <Screen>
-    <Heading title="Set up your restaurant" description="Start with the basics. Your workspace is saved on this device." />
+    <Heading title="Set up your restaurant" description="Start with the basics to create your workspace." />
     <Field control={control} name="name" label="Restaurant name" autoCapitalize="words" maxLength={100} />
     <Field control={control} name="type" label="Restaurant type" placeholder="Cafe, bistro, or quick service" maxLength={60} />
     <Field control={control} name="phone" label="Contact number (optional)" keyboardType="phone-pad" autoComplete="tel" maxLength={30} />

@@ -17,7 +17,8 @@
       "expo-router",
       "expo-font",
       "expo-status-bar",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-secure-store"
     ],
     "ios": {
       "bundleIdentifier": "com.irohankumars.restoapp",

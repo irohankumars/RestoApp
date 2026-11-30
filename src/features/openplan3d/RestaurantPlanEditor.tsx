@@ -4,7 +4,7 @@ import { useFocusEffect } from 'expo-router';
 
 import { useLocalData, commit } from '../management/data';
 import { LoadState } from '../management/ui';
-import { restaurantPlanService } from '../../services/restaurant-plan.service';
+import { remoteFloorService as restaurantPlanService } from '../../services/remote-floor.service';
 import { OpenPlanView } from './OpenPlanView';
 import type { PlanDocument } from './document';
 

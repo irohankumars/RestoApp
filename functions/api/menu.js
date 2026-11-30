@@ -21,6 +21,32 @@ export async function onRequestGet({ request, env }) {
     });
     if (!response.ok) return reply(null, 502);
     const menu = await response.json();
+    if (menu && typeof menu === 'object') {
+      const photos = [menu.restaurant, ...menu.foods];
+      await Promise.all(photos.map(async (item) => {
+        const path = item.image_path;
+        delete item.image_path;
+        if (typeof path !== 'string' || !/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/.test(path)) return;
+        try {
+          const signed = await fetch(new URL('/storage/v1/object/sign/restaurant-images/' + path, endpoint), {
+            method: 'POST',
+            headers: {
+              apikey: key,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ expiresIn: 300 }),
+          });
+          if (!signed.ok) return;
+          const { signedURL } = await signed.json();
+          if (typeof signedURL === 'string' && signedURL.startsWith('/object/sign/restaurant-images/' + path + '?')) {
+            item.image = new URL('/storage/v1' + signedURL, endpoint).toString();
+          }
+        } catch {
+          // The published text remains available if an image is missing.
+        }
+      }));
+      if (menu.restaurant.image) menu.restaurant.logo = menu.restaurant.image;
+    }
     return reply(menu, menu === null ? 404 : 200);
   } catch {
     return reply(null, 502);

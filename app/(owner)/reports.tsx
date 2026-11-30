@@ -1,14 +1,15 @@
+import { useAuth } from '../../src/lib/auth';
 import { useCallback, useState } from 'react';
 import { Button, Copy, Heading, Panel, Screen } from '../../src/components/ui';
 import { useLocalData } from '../../src/features/management/data';
 import { Chips, Input, LoadState } from '../../src/features/management/ui';
-import { customReportRange, ownerReport, type CustomReportRange, type ReportPeriod } from '../../src/services/reports.service';
+import { customReportRange, ownerReport, type CustomReportRange, type ReportPeriod } from '../../src/services/remote-reports.service';
 
 const periods = [
   { value: 'today', label: 'Today' }, { value: 'yesterday', label: 'Yesterday' },
   { value: 'week', label: 'Last seven days' }, { value: 'month', label: 'Current month' },
   { value: 'previous-month', label: 'Previous month' },
-  { value: 'custom', label: 'Custom' },
+  { value: 'thirty', label: 'Last thirty days' }, { value: 'custom', label: 'Custom' },
 ] as const;
 
 export default function Reports() {
@@ -17,7 +18,8 @@ export default function Reports() {
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [rangeError, setRangeError] = useState('');
-  const load = useCallback(() => ownerReport(range), [range]);
+  const timezone = useAuth().workspace?.data?.membership?.restaurant.timezone ?? 'UTC';
+  const load = useCallback(() => ownerReport(range, timezone), [range, timezone]);
   const { data, error, reload } = useLocalData(load);
   return <Screen tabbed>
     <Heading title="Reports" />
@@ -43,7 +45,7 @@ export default function Reports() {
       <Panel>
         <Copy kind="heading">Service performance</Copy>
         <Copy>{data.completed + ' completed visits · ' + data.guests + ' guests served'}</Copy>
-        <Copy>{data.orderCount + ' orders · ' + data.quantities.ordered + ' portions ordered · ' + data.quantities.cancelled + ' cancelled'}</Copy>
+        <Copy>{data.orderCount + ' orders · ' + data.quantities.ordered + ' valid portions · ' + data.quantities.cancelled + ' cancelled'}</Copy>
         <Copy kind="muted">{data.averageMinutes === null ? 'No completed visits in this period.' : data.averageMinutes + ' min average visit'}</Copy>
       </Panel>
       <Panel>

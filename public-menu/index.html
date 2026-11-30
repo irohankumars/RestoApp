@@ -9,8 +9,19 @@
 </head>
 <body>
 <main>
+  <button id="theme" type="button" aria-label="Switch to dark theme">
+    <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13.3A9 9 0 0 1 10.7 3.1a9 9 0 1 0 10.2 10.2Z"/></svg>
+    <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+  </button>
   <header id="restaurant"><h1>Restaurant menu</h1></header>
   <p id="status" role="status">Loading menu…</p>
+    <div id="controls" hidden>
+    <label>Search dishes <input id="search" type="search" placeholder="Name or description"></label>
+    <div class="filters">
+      <label>Dietary preference <select id="diet"><option value="">All dishes</option><option value="veg">Vegetarian</option><option value="non-veg">Non-Vegetarian</option><option value="egg">Egg</option><option value="vegan">Vegan</option><option value="jain">Jain</option></select></label>
+    </div>
+    <nav id="categories" aria-label="Menu categories"></nav>
+  </div>
   <div id="menu"></div>
 </main>
 </body>

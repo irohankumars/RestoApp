@@ -80,6 +80,8 @@ Automated launch, touch navigation, UI inspection, screenshots and log checks pa
 
 The repository now includes a Pages Function at functions/api/menu.js. Keep the repository root as the Pages root and public-menu as the build output. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in the Pages staging environment before deploying the function. Use the staging project URL and a publishable key. The existing fictional snapshot still loads through its original URL. UUID menu tokens use the same-origin function and Supabase's anonymous token lookup. This change has local fixture coverage. It has not been deployed or verified with a published restaurant menu.
 
+The live menu uses SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. Short-lived photo URLs use the same publishable key and a Storage policy restricted to images referenced by published menus. Deploy from the repository root so Pages includes functions/api/menu.js alongside the public-menu output. Wrangler deployed this configuration to the existing RestoApp staging project. Live verification returned HTTP 200 for the viewer, API, and signed JPEG. A fictional dish availability change appeared under the same QR URL without a Pages redeploy.
+
 Standalone Android reproduction: run android/gradlew.bat app:assembleDebug -PreactNativeArchitectures=x86_64 --max-workers=1 from the android directory using the wrapper there. Gradle reached application configuration and failed with CXX1101 because the installed NDK 27.1.12297006 directory had no source.properties. Inspect or repair that exact side-by-side NDK installation and confirm the project-required Build Tools 37.0.0 before retrying. The local build log is under dist/phase5-native-build.log.
 
 ## Phase 5 continuation
@@ -87,3 +89,7 @@ Standalone Android reproduction: run android/gradlew.bat app:assembleDebug -Prea
 SDK Manager installed NDK 27.1.12297006 and verified its source.properties revision. A one-worker standalone retry progressed past CXX1101 into Expo project configuration. See dist/phase5-native-retry.log for the build outcome. On the API 37 emulator, Expo Go reached Sign in and accepted input for the seeded local demo owner. Dashboard navigation was not observed during the signed-in check.
 
 A staging Auth transport now implements signup, sign-in, token refresh, sign-out, workspace creation and authenticated menu publication against the existing RPCs. The transport is covered by mocked tests and is not wired into the SQLite-backed app session or automatic menu publication. No migrations or deployments were performed.
+
+### Password recovery staging setup
+
+In Supabase Auth URL Configuration, allow the exact `restoapp://reset-password` redirect for the installed app. Add the exact HTTPS authenticated app origin plus `/reset-password` when that web app is deployed. Expo Go requires the exact `exp://` callback generated for the running Metro project. Configure the Reset Password email template link as `{{ .RedirectTo }}?token_hash={{ .TokenHash }}`. Preserve email confirmation and use the registered test inbox for delivery and link verification. The app uses the recovery token once, validates the resulting Auth user and updates the password without persisting the recovery session.

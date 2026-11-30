@@ -10,8 +10,14 @@ import { restaurantPlanSchema } from './migrations/restaurant-plan';
 import { operatingHoursSchema } from './migrations/operating-hours';
 
 let connection: Promise<SQLiteDatabase> | undefined;
+let runtimeAccessDisabled = false;
+
+export function disableLegacyRuntimeAccess() {
+  runtimeAccessDisabled = true;
+}
 
 export function getDatabase() {
+  if (runtimeAccessDisabled) return Promise.reject(new Error('This operation has not moved to Supabase yet.'));
   connection ??= openDatabaseAsync('restoapp.db').then(async (db) => {
     try {
       await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');

@@ -25,3 +25,29 @@ test('Pages menu handler requests the anonymous RPC and keeps token responses un
   transport.mock.mockImplementation(async () => Response.json({}, { status: 403 }));
   assert.equal((await onRequestGet({ request, env })).status, 502);
 });
+
+test('Pages signs only image paths returned by the published menu RPC', async (context) => {
+  const token = '10000000-0000-4000-8000-000000000001';
+  const path = token + '/' + token + '.jpg';
+  const base = 'https://fixture.supabase.co';
+  const signed = '/object/sign/restaurant-images/' + path + '?token=fixture';
+  const transport = context.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (String(url).includes('/rpc/')) {
+      assert.equal(options.headers.apikey, 'sb_publishable_fixture');
+      return Response.json({ restaurant: { name: 'Fixture', image_path: path }, categories: [], foods: [{ image_path: '../private.jpg' }] });
+    }
+    assert.equal(String(url), base + '/storage/v1/object/sign/restaurant-images/' + path);
+    assert.equal(options.headers.apikey, 'sb_publishable_fixture');
+    return Response.json({ signedURL: signed });
+  });
+  const response = await onRequestGet({
+    request: new Request('https://fixture.pages.dev/api/menu?token=' + token),
+    env: { SUPABASE_URL: base, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture' },
+  });
+  const menu = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(menu.restaurant.logo, base + '/storage/v1' + signed);
+  assert.equal(menu.restaurant.image_path, undefined);
+  assert.deepEqual(menu.foods, [{}]);
+  assert.equal(transport.mock.callCount(), 2);
+});

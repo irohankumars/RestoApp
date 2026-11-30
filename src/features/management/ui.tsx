@@ -7,7 +7,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Copy, Heading, LoadingScreen } from '../../components/ui';
-import { imageUri, pickImage, type ImageDraft } from '../../services/media.service';
+import { imageUri, pickImage, type ImageDraft } from '../../lib/image-draft';
 import { fonts, spacing, useTheme } from '../../theme/theme';
 import { useAction } from '../forms';
 
@@ -143,12 +143,14 @@ export function Thumbnail({ name, uri }: { name: string | null; uri?: string }) 
   </View>;
 }
 
-export function PhotoInput({ label, value, onChange }: { label: string; value: ImageDraft; onChange: (value: ImageDraft) => void }) {
+export function PhotoInput({ label, value, onChange, uri }: {
+  label: string; value: ImageDraft; onChange: (value: ImageDraft) => void; uri?: string;
+}) {
   const action = useAction();
   return <View style={styles.group}>
     <Copy kind="label">{label}</Copy>
     <View style={styles.between}>
-      <Thumbnail name={value.name} uri={value.pending?.uri} />
+      <Thumbnail name={value.name} uri={value.pending?.uri ?? uri} />
       <View style={styles.grow}>
         <Button title={value.name || value.pending ? 'Replace image' : 'Choose image'} variant="secondary" loading={action.busy}
           onPress={() => void action.run(async () => onChange(await pickImage(value)))} />

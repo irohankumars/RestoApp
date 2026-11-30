@@ -1,1 +1,1 @@
-export { TableServiceScreen as default } from '../../src/features/operations/TableServiceScreen';
+export { RemoteServiceScreen as default } from '../../src/features/operations/RemoteServiceScreen';

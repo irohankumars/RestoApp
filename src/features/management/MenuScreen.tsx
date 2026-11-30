@@ -1,28 +1,35 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Utensils } from 'lucide-react-native';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { EmptyState } from '../../components/EmptyState';
 import { Button, Copy, Heading, Panel, Screen } from '../../components/ui';
-import type { Category, Food } from '../../lib/management';
-import { filterFoods, foodStatus, formatPrice, menuService } from '../../services/menu.service';
+import type { Category } from '../../lib/management';
+import { filterFoods, foodStatus, formatPrice } from '../../lib/menu-display';
+import { remoteMenuService as menuService, type MenuFood } from '../../services/remote-menu.service';
+import { restaurantLogoUrl } from '../../services/restaurant-logo.service';
+import { useAuth } from '../../lib/auth';
 import { spacing } from '../../theme/theme';
 import { useAction } from '../forms';
 import { commit, useLocalData } from './data';
 import { CategoriesSheet, CategoryEditor, FoodEditor } from './MenuEditors';
-import { Chips, Input, LoadState, Reorder, Thumbnail, Toggle } from './ui';
+import { Chips, confirmAction, Input, LoadState, Reorder, Thumbnail, Toggle } from './ui';
 
 const statuses = { available: 'Available', unavailable: 'Unavailable', inactive: 'Inactive' } as const;
 
 function FoodRow({ food, category, open, moveUp, moveDown }: {
-  food: Food; category: string; open: () => void; moveUp: boolean; moveDown: boolean;
+  food: MenuFood; category: string; open: () => void; moveUp: boolean; moveDown: boolean;
 }) {
+  const restaurant = useAuth().workspace?.data?.membership?.restaurant.id;
+  const loadImage = useCallback(async () => restaurant && food.image
+    ? restaurantLogoUrl(restaurant, food.image) : undefined, [restaurant, food.image]);
+  const image = useLocalData(loadImage).data;
   const action = useAction();
   const status = foodStatus(food);
   return <Panel>
     <View style={styles.row}>
-      <Thumbnail name={food.image} />
+      <Thumbnail name={null} uri={image} />
       <View style={styles.labels}>
         <Copy kind="heading">{food.name}</Copy>
         <Copy kind="muted">{category + ' · ' + formatPrice(food.price_paise)}</Copy>
@@ -33,6 +40,9 @@ function FoodRow({ food, category, open, moveUp, moveDown }: {
       onChange={(next) => void action.run(() => commit(() => menuService.setAvailability(food.id, next)))} />
     {!!action.error && <Copy kind="error">{action.error}</Copy>}
     <Button title="Edit item" variant="secondary" onPress={open} disabled={action.busy} />
+    <Button title="Delete item" variant="danger" disabled={action.busy} onPress={() =>
+      confirmAction('Delete this item?', 'It will disappear from the menu. Past orders will keep the item.', 'Delete',
+        () => void action.run(() => commit(() => menuService.removeFood(food.id))))} />
     {(moveUp || moveDown) && <Reorder disabled={action.busy}
       up={moveUp ? () => void action.run(() => commit(() => menuService.moveFood(food.id, -1))) : undefined}
       down={moveDown ? () => void action.run(() => commit(() => menuService.moveFood(food.id, 1))) : undefined} />}
@@ -48,12 +58,13 @@ export function MenuScreen() {
   const [search, setSearch] = useState('');
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [categoryEditor, setCategoryEditor] = useState<Category | null>();
-  const [editor, setEditor] = useState<Food | null>();
+  const [editor, setEditor] = useState<MenuFood | null>();
   if (!data) return <LoadState error={error} retry={reload} />;
 
   const selected = data.categories.some((entry) => entry.id === category) ? category : '';
   const filter = status === 'available' || status === 'unavailable' || status === 'inactive' ? status : undefined;
-  const foods = filterFoods(data.foods, { search, category: selected, status: filter });
+  const visible = new Set(filterFoods(data.foods, { search, category: selected, status: filter }).map((food) => food.id));
+  const foods = data.foods.filter((food) => visible.has(food.id));
   const categoryNames = new Map(data.categories.map((entry) => [entry.id, entry.name]));
   const quickAdd = add === 'food';
   const closeFood = () => { setEditor(undefined); if (add) router.setParams({ add: '' }); };

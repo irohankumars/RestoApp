@@ -148,3 +148,11 @@ See [EXTERNAL_SETUP.md](EXTERNAL_SETUP.md) for staging and native setup and the 
 ## Supabase staging verification
 
 The technical integration row remains partial. CLI authentication and staging connectivity passed. Three verified migrations were applied to RestoApp-Staging. Live smoke checks confirmed Auth health, anonymous token lookup, denial of direct anonymous menu listing and publication, RLS metadata, and the private storage bucket policies. The owner QR screen has a configured read-only Supabase publication check. An authenticated app session, employee invitation, cross-tenant behavior, authenticated menu update, atomic claim and Realtime order sync have not been verified. See EXTERNAL_SETUP.md for commands and the remaining work.
+
+## Phase 5 resumed
+
+The public menu viewer now includes locally tested wiring for UUID-token reads through a Cloudflare Pages Function. The live staging website still runs the earlier static deployment. Authenticated publication, automatic updates, deployed function verification, and populated staging menu reads remain open. The standalone Android build failed locally with CXX1101 for the incomplete NDK. The prior Expo Go pre-auth smoke test remains the extent of verified native application interaction.
+
+## Phase 5 continuation evidence
+
+The staging Auth transport passed mocked registration-confirmation, session, workspace and owner menu RPC checks. Application authentication, employee invitations, remote operations and automatic publication remain incomplete. Owner reports now include average visit duration by responsible waiter. The Android NDK metadata issue was repaired. Expo Go still required signed-in acceptance and standalone APK availability was not established during this checkpoint.

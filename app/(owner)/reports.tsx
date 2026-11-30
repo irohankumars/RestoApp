@@ -59,7 +59,7 @@ export default function Reports() {
       <Panel>
         <Copy kind="heading">Completed visits by waiter</Copy>
         {data.employees.map((employee) => <Copy key={employee.id}>
-          {employee.name + ' · ' + employee.completed + ' visits · ' + employee.guests + ' guests'}
+          {employee.name + ' · ' + employee.completed + ' visits · ' + employee.guests + ' guests · ' + employee.averageMinutes + ' min average'}
         </Copy>)}
         {!data.employees.length && <Copy kind="muted">No completed visits with an assigned waiter in this period.</Copy>}
       </Panel>

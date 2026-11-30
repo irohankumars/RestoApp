@@ -43,3 +43,7 @@ The recovery batch improved local employee submission and feedback, restored rea
 ## Independent local development
 
 Added configurable operating hours and custom report dates. Expanded independent SQLite coverage. Supabase runtime integration, automatic menu publishing, localization, notifications and remaining local regression coverage are unfinished independent work. See [EXTERNAL_SETUP.md](EXTERNAL_SETUP.md) for the continuation checklist and external verification.
+
+## Phase 5 follow-up
+
+Added the public Pages-to-Supabase read path locally. Authenticated Supabase application sessions, employee provisioning, atomic remote claims, Realtime, reconnect and menu publishing remain implementation work. Localization, notifications, PWA and authenticated pilot acceptance remain open. The standalone build reproduced CXX1101 while configuring the expected Android NDK.

@@ -4,6 +4,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 
 import { isDemoAccount } from '../lib/demo';
+import { authStage, traceAuth } from '../lib/auth-trace';
 import type { Workspace } from '../lib/workspace';
 import { authRepository } from '../repositories/auth.repository';
 
@@ -39,11 +40,17 @@ function matches(actual: Uint8Array, expected: Uint8Array) {
 }
 
 async function loginWithWorkspace({ email, password }: Credentials) {
-  const account = await authRepository.accountByEmail(email.trim().toLowerCase());
-  if (!account || (isDemoAccount(account.id) && !(typeof __DEV__ !== 'undefined' && __DEV__)) || !matches(await hashPassword(password, hexToBytes(account.salt)), hexToBytes(account.password_hash))) {
+  const account = await traceAuth('account lookup', () => authRepository.accountByEmail(email.trim().toLowerCase()));
+  if (!account || (isDemoAccount(account.id) && !(typeof __DEV__ !== 'undefined' && __DEV__))) {
+    authStage('credential verification', 'failed');
     throw new Error('The email or password is incorrect.');
   }
-  const workspace = await authRepository.openSession(account.id);
+  const hash = await traceAuth('password derivation', () => hashPassword(password, hexToBytes(account.salt)));
+  const started = Date.now();
+  const verified = matches(hash, hexToBytes(account.password_hash));
+  authStage('credential verification', verified ? 'ok' : 'failed', started);
+  if (!verified) throw new Error('The email or password is incorrect.');
+  const workspace = await traceAuth('database transaction', () => authRepository.openSession(account.id));
   return { session: { userId: account.id }, workspace };
 }
 

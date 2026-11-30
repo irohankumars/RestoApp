@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { Button, Copy, Field, Heading, Screen } from '../../src/components/ui';
 import { email, emailInput, useAction } from '../../src/features/forms';
 import { useAuth } from '../../src/lib/auth';
+import { authStage, traceAuth } from '../../src/lib/auth-trace';
 
 const schema = z.object({ email, password: z.string().min(1, 'Enter your password.') });
 
@@ -17,7 +18,13 @@ export default function Login() {
     resolver: zodResolver(schema), defaultValues: { email: '', password: '' },
   });
 
-  const submit = handleSubmit((values) => action.run(() => login(values)));
+  function submit() {
+    const started = Date.now();
+    return handleSubmit((values) => {
+      authStage('form validation', 'ok', started);
+      return action.run(() => traceAuth('login action', () => login(values)));
+    }, () => authStage('form validation', 'failed', started))();
+  }
 
   return <Screen header>
     <Heading title="Sign in" description="Open your restaurant workspace." />

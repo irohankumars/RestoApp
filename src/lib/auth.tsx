@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type PropsWithChildren 
 import { authService, type Session } from '../services/auth.service';
 import { restaurantService } from '../services/restaurant.service';
 import type { Workspace } from './workspace';
+import { authStage } from './auth-trace';
 
 type WorkspaceState = { userId: string; data?: Workspace; error?: string };
 
@@ -70,6 +71,7 @@ function useAuthState() {
     const authenticated = await authService.loginWithWorkspace(input);
     setWorkspace({ userId: authenticated.session.userId, data: authenticated.workspace });
     setSession(authenticated.session);
+    authStage('AuthProvider state', 'queued');
   }
 
   async function signOut() {

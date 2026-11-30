@@ -379,7 +379,9 @@ test('revised Phase 4 migration, automatic claims, shared operations, universal 
     await authService.login(alex);
     await tableSessionService.close(visit);
     await authService.login(owner);
-    assert.equal((await ownerReport('today')).employees.find((entry) => entry.id === alexId)?.completed, 1);
+    const waiterReport = (await ownerReport('today')).employees.find((entry) => entry.id === alexId);
+    assert.equal(waiterReport?.completed, 1);
+    assert.ok(Number.isInteger(waiterReport.averageMinutes) && waiterReport.averageMinutes >= 0);
     await authService.login(alex);
     assert.equal((await tableSessionService.details(first.tableKey)).occupied, false);
     assert.equal((await waiterDailyActivity()).sessions.find((entry) => entry.id === visit).status, 'completed');

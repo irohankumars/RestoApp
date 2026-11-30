@@ -54,14 +54,15 @@ export function ownerReport(period: ReportPeriod | CustomReportRange) {
     const hour = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', hourCycle: 'h23' });
     const hours = Array.from({ length: 24 }, () => 0);
     for (const order of orders) hours[Number(hour.format(new Date(order.created_at)))]++;
-    const employees = new Map<string, { id: string; name: string; completed: number; guests: number }>();
+    const employees = new Map<string, { id: string; name: string; completed: number; guests: number; totalMinutes: number }>();
     for (const visit of completed) {
       if (!visit.server_id) continue;
       const entry = employees.get(visit.server_id) ?? {
-        id: visit.server_id, name: visit.server_name ?? 'Unnamed waiter', completed: 0, guests: 0,
+        id: visit.server_id, name: visit.server_name ?? 'Unnamed waiter', completed: 0, guests: 0, totalMinutes: 0,
       };
       entry.completed++;
       entry.guests += visit.guests;
+      entry.totalMinutes += elapsedMinutes(visit.started_at, visit.ended_at!);
       employees.set(entry.id, entry);
     }
     return {
@@ -71,7 +72,9 @@ export function ownerReport(period: ReportPeriod | CustomReportRange) {
         sum + elapsedMinutes(visit.started_at, visit.ended_at!), 0) / completed.length) : null,
       quantities: totals(orders.flatMap((order) => order.items)),
       foods: consolidateOrders(orders).sort((a, b) => b.valid - a.valid),
-      employees: [...employees.values()].sort((a, b) => b.completed - a.completed || a.name.localeCompare(b.name)),
+      employees: [...employees.values()]
+        .map(({ totalMinutes, ...employee }) => ({ ...employee, averageMinutes: Math.round(totalMinutes / employee.completed) }))
+        .sort((a, b) => b.completed - a.completed || a.name.localeCompare(b.name)),
     };
   });
 }

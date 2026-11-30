@@ -1,4 +1,5 @@
 import { getDatabase } from '../database/database';
+import { authStage } from '../lib/auth-trace';
 import type { Workspace } from '../lib/workspace';
 import { readWorkspace } from './restaurant.repository';
 
@@ -37,13 +38,16 @@ export const authRepository = {
     const db = await getDatabase();
     let workspace!: Workspace;
     db.withTransactionSync(() => {
+      const started = Date.now();
       workspace = readWorkspace(db, userId);
+      authStage('workspace lookup', 'ok', started);
       if (workspace.hasMembership && !workspace.membership) throw new Error('This employee account is inactive.');
       db.runSync(
         'INSERT INTO device_session(slot,user_id) VALUES (1,?) ON CONFLICT(slot) DO UPDATE SET user_id=excluded.user_id',
         userId,
       );
     });
+    authStage('device_session commit', 'ok');
     return workspace;
   },
 

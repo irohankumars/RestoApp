@@ -16,7 +16,9 @@ function addPhoto(parent, source) {
 async function loadMenu() {
   const token = new URLSearchParams(location.search).get('menu') ?? '';
   if (!/^[a-zA-Z0-9-]{1,100}$/.test(token)) throw new Error('Invalid menu link');
-  const response = await fetch('./menus/' + token + '.json', { cache: 'no-cache', redirect: 'error' });
+  const isLive = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(token);
+  const source = isLive ? './api/menu?token=' + encodeURIComponent(token) : './menus/' + token + '.json';
+  const response = await fetch(source, { cache: 'no-cache', redirect: 'error' });
   if (!response.ok) throw new Error('Menu unavailable');
   const { restaurant, categories, foods } = await response.json();
   const header = document.querySelector('#restaurant');

@@ -67,3 +67,23 @@ Live smoke results: Auth health HTTP 200; unknown menu token HTTP 200 with a nul
 To repeat the catalog check, run supabase db query --read-only --remote=ckzeinwmexblwgxqlyuo --file tests/supabase-staging-smoke.sql. To check migration history, run supabase migration list --remote=ckzeinwmexblwgxqlyuo. If using another workstation, set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in its ignored app environment. No service-role key belongs in Expo configuration.
 
 Still pending: app authentication/session routing, employee provisioning and delivery callbacks, authorized fixture accounts and cross-tenant tests, image upload integration, authenticated menu publication and update tests, automatic menu sync, public website deployment, atomic remote claims, and Realtime order synchronization. Most are independent coding work. Delivery and customer-facing acceptance require staging inboxes, configured redirects and a public site origin.
+
+## Android emulator verification
+
+The running Medium_Phone_API_37.0 emulator launched RestoApp through its existing Expo Go development workflow. Metro on port 8082 served the Android bundle through ADB reverse. Dismissing the first-launch Expo developer overlay exposed the RestoApp welcome screen.
+
+ADB taps and Back navigation opened the Sign in and Create an owner account screens. A swipe command ran on the registration screen. UI hierarchy inspection confirmed the screens, and PNG captures are available at dist/android-welcome.png, dist/android-sign-in.png and dist/android-registration.png. No account or restaurant data was entered. The app-process Android log check found zero error-level ReactNativeJS or AndroidRuntime lines during the final check. Metro emitted a Router initialRouteName deprecation warning.
+
+Automated launch, touch navigation, UI inspection, screenshots and log checks passed for the Expo Go pre-authentication smoke test. Authenticated flows remain unverified. The earlier standalone native Gradle build attempt failed and was not repeated during this resume.
+
+## Phase 5 follow-up
+
+The repository now includes a Pages Function at functions/api/menu.js. Keep the repository root as the Pages root and public-menu as the build output. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in the Pages staging environment before deploying the function. Use the staging project URL and a publishable key. The existing fictional snapshot still loads through its original URL. UUID menu tokens use the same-origin function and Supabase's anonymous token lookup. This change has local fixture coverage. It has not been deployed or verified with a published restaurant menu.
+
+Standalone Android reproduction: run android/gradlew.bat app:assembleDebug -PreactNativeArchitectures=x86_64 --max-workers=1 from the android directory using the wrapper there. Gradle reached application configuration and failed with CXX1101 because the installed NDK 27.1.12297006 directory had no source.properties. Inspect or repair that exact side-by-side NDK installation and confirm the project-required Build Tools 37.0.0 before retrying. The local build log is under dist/phase5-native-build.log.
+
+## Phase 5 continuation
+
+SDK Manager installed NDK 27.1.12297006 and verified its source.properties revision. A one-worker standalone retry progressed past CXX1101 into Expo project configuration. See dist/phase5-native-retry.log for the build outcome. On the API 37 emulator, Expo Go reached Sign in and accepted input for the seeded local demo owner. Dashboard navigation was not observed during the signed-in check.
+
+A staging Auth transport now implements signup, sign-in, token refresh, sign-out, workspace creation and authenticated menu publication against the existing RPCs. The transport is covered by mocked tests and is not wired into the SQLite-backed app session or automatic menu publication. No migrations or deployments were performed.

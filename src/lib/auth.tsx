@@ -66,7 +66,6 @@ function useAuthState() {
   }
 
   function reloadWorkspace() {
-    setWorkspace(null);
     setRevision((previous) => previous + 1);
   }
 

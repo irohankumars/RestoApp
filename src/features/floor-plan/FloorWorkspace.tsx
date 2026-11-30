@@ -11,7 +11,10 @@ export function OwnerFloorScreen() {
   const [mode, setMode] = useState<'live' | 'manage'>('live');
   const { add, edit } = useLocalSearchParams<{ add?: string; edit?: string }>();
   const router = useRouter();
-  if (mode === 'manage' || add || edit) return <FloorScreen onExit={() => setMode('live')} />;
+  if (mode === 'manage' || add || edit) return <FloorScreen onExit={() => {
+    if (add || edit) router.setParams({ add: '', edit: '' });
+    setMode('live');
+  }} />;
   return <LiveFloorScreen role="owner" design={() => router.push('/floor-editor')} manage={() => setMode('manage')} />;
 }
 

@@ -1,12 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 
-import { Button, Copy, Heading, Panel, Screen } from '../../src/components/ui';
-import { useLocalData } from '../../src/features/management/data';
-import { LoadState } from '../../src/features/management/ui';
-import { serviceRoute } from '../../src/features/operations/navigation';
-import { useAuth } from '../../src/lib/auth';
-import { remoteAuth, requireRemoteSession } from '../../src/lib/remote-session';
+import { Button, Copy, Heading, Panel, Screen } from '../../../src/components/ui';
+import { useLocalData } from '../../../src/features/management/data';
+import { LoadState } from '../../../src/features/management/ui';
+import { serviceRoute } from '../../../src/features/operations/navigation';
+import { useAuth } from '../../../src/lib/auth';
+import { remoteAuth, requireRemoteSession } from '../../../src/lib/remote-session';
 
 export default function OwnerOverview() {
   const workspace = useAuth().workspace?.data;

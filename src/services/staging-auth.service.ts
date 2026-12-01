@@ -116,7 +116,7 @@ export function createStagingAuth(origin: string, publishableKey: string, transp
         hours: z.array(z.object({ hour: z.number(), orders: z.number() })),
       }).parse(await post('/rest/v1/rpc/owner_pulse', { p_restaurant: restaurantId }, session.access_token));
     },
-    async serviceRpc(session: StagingSession, operation: 'service_workspace' | 'submit_service_order' | 'change_service_quantity' | 'close_service_session', values: object) {
+    async serviceRpc(session: StagingSession, operation: 'service_workspace' | 'submit_service_order' | 'change_service_quantity' | 'close_service_session' | 'mark_service_occupied', values: object) {
       return post('/rest/v1/rpc/' + operation, values, session.access_token);
     },
     async register(email: string, password: string, fullName: string) {

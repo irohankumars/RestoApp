@@ -3,6 +3,11 @@ import { useCallback, useRef, useState } from 'react';
 
 const listeners = new Set<() => void>();
 
+export function subscribeManagement(refresh: () => void) {
+  listeners.add(refresh);
+  return () => { listeners.delete(refresh); };
+}
+
 export function refreshManagement() {
   listeners.forEach((listener) => listener());
 }
@@ -29,8 +34,8 @@ export function useLocalData<T>(load: () => Promise<T>) {
     };
     retry.current = refresh;
     refresh();
-    listeners.add(refresh);
-    return () => { active = false; retry.current = null; listeners.delete(refresh); };
+    const unsubscribe = subscribeManagement(refresh);
+    return () => { active = false; retry.current = null; unsubscribe(); };
   }, [load]));
 
   return { data, error, reload };

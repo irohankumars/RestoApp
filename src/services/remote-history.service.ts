@@ -6,7 +6,8 @@ const history = z.object({
   sessions: z.array(z.object({
     id: z.uuid(), table: z.string(), guests: z.number(), started: z.string(), ended: z.string(),
     waiter: z.string().nullable(), waiterId: z.uuid().nullable(),
-    orders: z.array(z.object({ id: z.uuid(), created: z.string(), items: z.array(z.object({
+    orders: z.array(z.object({ id: z.uuid(), created: z.string(), actorId: z.uuid().optional(),
+      actorName: z.string().nullable().optional(), items: z.array(z.object({
       id: z.uuid(), name: z.string(), price: z.number(), ordered: z.number(), served: z.number(),
       cancelled: z.number(), notes: z.string(),
     })) })),

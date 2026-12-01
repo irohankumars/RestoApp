@@ -12,7 +12,7 @@ import { useAction } from '../forms';
 import { commit, useLocalData } from '../management/data';
 import { Chips, confirmAction, Input, LoadState } from '../management/ui';
 
-type Session = { id: string; waiter: string; guests: number; started: string; editable: boolean };
+type Session = { id: string; waiter: string; guests: number; started: string; editable: boolean; can_close?: boolean };
 type Table = { id: string; name: string; seats: number; session: Session | null };
 type Line = { id: string; quantity: number; notes: string };
 type State = 'pending' | 'preparing' | 'ready' | 'served' | 'cancelled';
@@ -162,7 +162,7 @@ export function RemoteServiceScreen() {
         <Copy key={key}>{entry.name} × {entry.count} · {money(entry.price)} each · {money(entry.count * entry.price)}</Copy>)}
       <Copy>{'Reference total ' + money([...bill.values()].reduce((total, entry) => total + entry.count * entry.price, 0))}</Copy>
     </Panel>}
-    {table?.session?.editable && <Button title="Close session" disabled={action.busy} variant="danger" onPress={() => {
+    {table?.session && (table.session.can_close ?? table.session.editable) && <Button title="Close session" disabled={action.busy} variant="danger" onPress={() => {
       confirmAction(outstanding ? 'Outstanding items' : 'Close this table session?',
         outstanding ? 'Resolve all outstanding items before closing.' : 'The table will become available for the next guests.',
         outstanding ? 'Review items' : 'Close session', () => {

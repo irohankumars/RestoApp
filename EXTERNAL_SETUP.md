@@ -4,7 +4,7 @@
 
 The development app uses SQLite. Its menu QR can point to a static Cloudflare Pages viewer through EXPO_PUBLIC_MENU_URL. Test suites operate on disposable fixtures. The public browser test intercepts HTTPS responses and does not contact a live project.
 
-From the workspace, run npm ci, npm run typecheck, npm test, and npm run lint. Run npm run build:floor-editor only if the embedded editor bundle needs regeneration. To verify Android JavaScript and assets, run npx expo export --platform android.
+From the workspace, run npm ci, npm run typecheck, npm test, and npm run lint. To verify Android JavaScript and assets, run npx expo export --platform android.
 
 ## 2. Implementation completed but awaiting external integration or native verification
 
@@ -92,4 +92,28 @@ A staging Auth transport now implements signup, sign-in, token refresh, sign-out
 
 ### Password recovery staging setup
 
-In Supabase Auth URL Configuration, allow the exact `restoapp://reset-password` redirect for the installed app. Add the exact HTTPS authenticated app origin plus `/reset-password` when that web app is deployed. Expo Go requires the exact `exp://` callback generated for the running Metro project. Configure the Reset Password email template link as `{{ .RedirectTo }}?token_hash={{ .TokenHash }}`. Preserve email confirmation and use the registered test inbox for delivery and link verification. The app uses the recovery token once, validates the resulting Auth user and updates the password without persisting the recovery session.
+In RestoApp-Staging, open Authentication → URL Configuration → Redirect URLs and add https://restoapp-staging.pages.dev/auth/reset-password. Under Authentication → Email Templates → Reset Password, set the recovery link to <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}">Reset password</a>. Keep the existing confirmation template and SMTP settings. Use an authorized inbox to verify delivery, one-time token use, and sign-in with the new password.
+
+## Manual acceptance on your phone
+
+1. Run npm ci and npm start from the original RestoApp workspace. Open Expo Go and scan the Metro QR on the same trusted local network.
+2. Verify owner registration, verification and resend, password recovery through your inbox, wrong-password handling, restart, logout and account switching.
+3. Verify owner onboarding, restaurant settings and hours, employee provisioning/reset/deactivation/reactivation, menu and availability controls, and the anonymous QR menu.
+4. Create a draft, restore it, preview and publish. Verify table IDs survive repeat publication. Test gestures and rendering on a representative 100-object plan.
+5. Run four tables with three waiters and separate clients. Verify occupancy conflict handling, orders, partial serving, cancellation, attribution, closure and completed history.
+6. Compare Overview and report filters against staging records, including the restaurant-local day boundary.
+7. Verify Ready, cancellation and timed alerts, alert preferences, read-state persistence, and reconnection after going offline.
+8. Remote push requires a native build with Android FCM or iOS APNs configured for the existing EAS project. Expo Go can exercise in-app alerts. The staging delivery worker, receipt handling and notification tap routing are implemented. Native delivery remains a device acceptance check.
+
+## Native push acceptance
+
+Use a native RestoApp build for this checklist. Expo Go runs the in-app notification centre only.
+
+- Android: link the app package to Firebase, keep the matching google-services.json outside Git, set expo.android.googleServicesFile in the build configuration, and configure an FCM v1 service account credential in the existing EAS project.
+- iOS: enable the Push Notifications capability for the existing bundle ID and configure an APNs key in EAS. Keep the private key in EAS credentials.
+- On two signed-in devices, enable Push notifications and grant OS permission. Trigger a Ready alert for the responsible waiter and a cancellation alert for the owner. Confirm both recipient routing and ticket/receipt results.
+- Tap an alert with the app foregrounded, backgrounded and cold-started. Confirm the matching alert opens in the notification centre and Open table routes to its service screen.
+- Disable an alert category, turn off push on one device, and sign out or switch accounts. Confirm the expected suppression, device removal and isolation. Revoke OS permission and reopen the app to exercise automatic registration removal.
+- Reinstall or rotate the provider token, then reopen the app. Verify token registration updates and that an old invalid receipt cannot remove a newer token.
+- The worker stores provider receipt outcomes. Explicit rate limits retry with bounded backoff. Ambiguous send outcomes are recorded separately to prevent application-level resends after possible acceptance.
+- Keep the pg_net schema outside the Data API exposed-schema list. Staging rejects the net profile with HTTP 406/PGRST106.

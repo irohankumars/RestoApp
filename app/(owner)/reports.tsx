@@ -65,6 +65,13 @@ export default function Reports() {
         </Copy>)}
         {!data.employees.length && <Copy kind="muted">No completed visits with an assigned waiter in this period.</Copy>}
       </Panel>
+      <Panel>
+        <Copy kind="heading">Orders by employee</Copy>
+        {data.contributors.map((employee) => <Copy key={employee.id}>
+          {employee.name + ' · ' + employee.orders + ' orders · ' + employee.valid + ' valid portions'}
+        </Copy>)}
+        {!data.contributors.length && <Copy kind="muted">No employee order contributions in this period.</Copy>}
+      </Panel>
     </>}
   </Screen>;
 }

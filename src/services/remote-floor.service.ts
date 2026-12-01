@@ -13,7 +13,7 @@ const floor = z.object({
     tables: z.array(z.object({ id: z.uuid(), session: z.object({
       id: z.uuid(), waiter: z.string().nullable(), guests: z.number(), started: z.string(), editable: z.boolean(),
     }).nullable() })),
-    items: z.array(z.object({ session: z.uuid(), name: z.string(), pending: z.number(), preparing: z.number(), ready: z.number(), served: z.number() })),
+    items: z.array(z.object({ session: z.uuid(), name: z.string(), ordered: z.number(), pending: z.number(), preparing: z.number(), ready: z.number(), served: z.number() })),
   }),
 });
 
@@ -26,6 +26,8 @@ export async function callWorkspace(operation: Parameters<ReturnType<typeof remo
 }
 
 export const remoteFloorService = {
+  occupy: async (restaurant: string, table: string, request: string, guests: number) =>
+    remoteAuth().serviceRpc(await requireRemoteSession(), 'mark_service_occupied', { r: restaurant, t: table, request, guests }),
   editor: async () => floor.parse(await callWorkspace('floor_workspace')),
   saveDraft: async (doc: PlanDocument, expected: string | null) =>
     z.uuid().parse(await callWorkspace('write_floor_document', { doc: planDocument.parse(doc), expected, publish: false })),

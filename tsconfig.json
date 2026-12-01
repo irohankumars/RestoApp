@@ -1,5 +1,5 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": { "strict": true },
-  "exclude": ["node_modules", "floor-editor-web"]
+  "exclude": ["node_modules"]
 }

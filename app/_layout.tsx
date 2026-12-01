@@ -7,11 +7,15 @@ import { StatusBar } from 'expo-status-bar';
 
 import { Button, Heading, LoadingScreen, Screen } from '../src/components/ui';
 import { AuthProvider, useAuth } from '../src/lib/auth';
+import { useWorkspaceSync } from '../src/features/operations/workspace-sync';
+import { useNativePush } from '../src/features/operations/native-push';
 import { permissions } from '../src/lib/workspace';
 import { ThemeProvider, useTheme } from '../src/theme/theme';
 
 
 function Routes() {
+  useWorkspaceSync();
+  useNativePush();
   const { colors, mode, ready } = useTheme();
   const auth = useAuth();
   const [fontsLoaded, fontError] = useFonts({ DMSans_400Regular, DMSans_600SemiBold, Outfit_600SemiBold });
@@ -40,6 +44,7 @@ function Routes() {
       </Stack.Protected>
       <Stack.Protected guard={!!membership} redirectTo="/">
         <Stack.Screen name="floor-table-details" options={{ presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="notifications" />
       </Stack.Protected>
       <Stack.Protected guard={membership?.role === 'server'} redirectTo="/">
         <Stack.Screen name="(server)" />
@@ -51,8 +56,3 @@ function Routes() {
 export default function RootLayout() {
   return <ThemeProvider><AuthProvider><Routes /></AuthProvider></ThemeProvider>;
 }
-
-
-
-
-

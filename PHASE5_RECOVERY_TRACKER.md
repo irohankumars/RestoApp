@@ -130,3 +130,16 @@ Replaced Overview's five local reads with the owner Pulse RPC, added atomic menu
 - Launched the existing emulator and Metro from the original workspace. ADB opened the actual Create an owner account form. After correcting an automated password entry mismatch, the form submitted to Supabase and displayed **Error sending confirmation email**. The provider-side SMTP rejection reason was not available. No confirmation bypass or SQL-created replacement account was used.
 - Moved UI-only menu, table and image helpers out of legacy service import chains and removed the last database import from the root layout. Legacy code and the historical archive are retained separately from the active route graph.
 - Staging Auth logs confirmed SMTP 550 with Resend's testing-recipient restriction for the fresh alias. Expo Go rejected invalid credentials as expected. TypeScript and lint passed. A static traversal of 77 route-reachable files found no SQLite or legacy repository imports after the root layout cleanup. Full device traversal remains pending.
+
+## Final functional completion checkpoint
+
+- Staging HTTPS recovery route deployed. Invalid recovery tokens rejected by the live endpoint. Real email delivery and password change require the staging Reset Password template and allowed redirect documented in EXTERNAL_SETUP.md.
+- Native sessions revalidate on foreground and periodically while active. Cold restart, token expiry and account switching still need an integrated regression pass.
+- Timed service alert migration adds restaurant thresholds, bounded scanning and event deduplication. Check staging scheduler status before considering background delivery verified.
+- Personal notification preferences, authenticated cross-client Realtime delivery, device push registration and delivery, four-table device workflow, and representative SVG performance are still open.
+
+### Recovery and notification verification update
+
+- Live recovery token exchange and password update passed using the disposable waiter account. Supabase returned HTTP 403 on token replay, HTTP 400 for the old password, and HTTP 200 for the new password. The test used an admin-generated link. Email delivery and click-through still require a mailbox-backed staging account.
+- Staging migration 20261130002400 adds scoped notification preferences. Expo Go displayed the preference controls. A rollback-only staging test confirmed a disabled cancellation alert was suppressed and re-enabling the category restored delivery.
+- Cross-client Realtime delivery and reconnection, push registration and delivery, the integrated four-table scenario, and representative SVG performance remain unverified.

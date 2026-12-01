@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
+import { AppState } from 'react-native';
+import { removePush, pushIsRegistered } from '../features/operations/push-registration';
 
 import { currentRemoteSession, remoteAuth, requireRemoteSession, saveRemoteSession, signOutRemote } from './remote-session';
 import type { Workspace } from './workspace';
@@ -18,6 +20,18 @@ function useAuthState() {
   const [workspace, setWorkspace] = useState<WorkspaceState | null>(null);
   const [revision, setRevision] = useState(0);
   const userId = session?.userId;
+
+  useEffect(() => {
+    if (!userId) return;
+    const refresh = () => setRevision((previous) => previous + 1);
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') refresh();
+    }, 60_000);
+    return () => { foreground.remove(); clearInterval(timer); };
+  }, [userId]);
 
   useEffect(() => {
     let active = true;
@@ -88,6 +102,10 @@ function useAuthState() {
 
   async function signOut() {
     try {
+      const restaurant = workspace?.data?.membership?.restaurant.id;
+      if (restaurant && await pushIsRegistered()) {
+        await removePush(restaurant);
+      }
       await signOutRemote();
     } finally {
       if (!await currentRemoteSession().catch(() => null)) {

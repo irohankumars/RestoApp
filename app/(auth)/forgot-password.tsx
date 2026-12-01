@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
-import { createURL } from 'expo-linking';
 import { remoteAuth } from '../../src/lib/remote-session';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -10,6 +9,7 @@ import { Button, Copy, Field, Heading, Screen } from '../../src/components/ui';
 import { email, emailInput, useAction } from '../../src/features/forms';
 
 const schema = z.object({ email });
+let nextRecoveryRequest = 0;
 
 export default function ForgotPassword() {
   const router = useRouter();
@@ -17,7 +17,11 @@ export default function ForgotPassword() {
   const { control, handleSubmit } = useForm({ resolver: zodResolver(schema), defaultValues: { email: '' } });
   const action = useAction();
   const submit = handleSubmit(({ email }) => action.run(async () => {
-    await remoteAuth().requestRecovery(email, createURL('reset-password'));
+    if (Date.now() < nextRecoveryRequest) {
+      throw new Error('Wait a minute before requesting another recovery link.');
+    }
+    nextRecoveryRequest = Date.now() + 60_000;
+    await remoteAuth().requestRecovery(email, 'https://restoapp-staging.pages.dev/auth/reset-password');
     setSubmitted(true);
   }));
 

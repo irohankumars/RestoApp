@@ -41,6 +41,7 @@ export async function ownerReport(period: ReportPeriod | CustomReportRange, time
   const foods = new Map<string, { id: string; name: string; valid: number }>();
   const employees = new Map<string, { id: string; name: string; completed: number; guests: number; totalMinutes: number }>();
   const hours = Array.from({ length: 24 }, () => 0);
+  const contributors = new Map<string, { id: string; name: string; orders: number; valid: number }>();
   let minutes = 0;
   const hourFormat = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', hourCycle: 'h23' });
   for (const visit of sessions) {
@@ -56,6 +57,14 @@ export async function ownerReport(period: ReportPeriod | CustomReportRange, time
     employees.set(entry.id, entry);
   }
   for (const order of orders) {
+    if (order.actorId) {
+      const contribution = contributors.get(order.actorId) ?? {
+        id: order.actorId, name: order.actorName ?? 'Unnamed employee', orders: 0, valid: 0,
+      };
+      contribution.orders++;
+      contribution.valid += order.items.reduce((sum, item) => sum + item.ordered - item.cancelled, 0);
+      contributors.set(contribution.id, contribution);
+    }
     hours[Number(hourFormat.format(new Date(order.created)))]++;
     for (const item of order.items) {
       quantities.ordered += item.ordered - item.cancelled;
@@ -68,6 +77,7 @@ export async function ownerReport(period: ReportPeriod | CustomReportRange, time
   }
   return {
     start, end, timezone, hours, orderCount: orders.length, completed: sessions.length, quantities,
+    contributors: [...contributors.values()].sort((a, b) => b.orders - a.orders || a.name.localeCompare(b.name)),
     guests: sessions.reduce((sum, visit) => sum + visit.guests, 0),
     averageMinutes: sessions.length ? Math.round(minutes / sessions.length) : null,
     foods: [...foods.values()].filter((item) => item.valid > 0).sort((a, b) => b.valid - a.valid),

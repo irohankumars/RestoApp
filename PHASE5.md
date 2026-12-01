@@ -30,7 +30,7 @@ That editor used one section at a time and generated the published section posit
 
 ## OpenPlan3D replacement
 
-The public upstream is pinned to `laanlabs/openPlan3D@ec71074f872e98a0b1d0832966707ab7c2f22dfe`. RestoApp bundles the upstream Svelte 2D canvas, renderer, project store, room detection, alignment, hit testing, and procedural furniture icons in an offline WebView. The owner editor and read-only Published Plan use the same renderer. `npm run build:floor-editor` regenerates the checked-in HTML bundle. The build embeds upstream MIT, dependency, and font notices. There are no upstream model assets or Three.js dependencies in the bundle.
+During Stage 0, the Floor Plan and owner editor routes display a rebuild notice. Existing documents remain in Supabase. The original grid routine and coordinate utilities from `laanlabs/openPlan3D@ec71074f872e98a0b1d0832966707ab7c2f22dfe` are retained in `src/features/openplan3d` alongside the license notices and document schema.
 
 SQLite schema version 9 stores one draft and one published document per restaurant. The native bridge validates geometry and table and section links. Publishing validates restaurant ownership, retains linked table identities, and creates explicitly configured new operational tables in the publication transaction. The native floor keeps the existing table summaries and service routes. Empty documents contain no walls, rooms, or objects.
 

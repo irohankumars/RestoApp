@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { Building2, LogOut, Monitor, Moon, Sun, UserRound, Users, QrCode, CreditCard } from 'lucide-react-native';
+import { Bell, Building2, LogOut, Monitor, Moon, Sun, UserRound, Users, QrCode, CreditCard } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { NavigationRow } from '../components/NavigationRow';
@@ -29,6 +29,9 @@ export function SettingsScreen() {
   const { restaurant, role } = data.membership;
 
   return <Screen tabbed>
+    <Pressable accessibilityRole="button" accessibilityLabel="Notifications" onPress={() => router.push('/notifications')}>
+      <Bell size={22} color={colors.text} />
+    </Pressable>
     <View style={styles.section}>
       <Copy kind="heading">Account</Copy>
       <Panel>

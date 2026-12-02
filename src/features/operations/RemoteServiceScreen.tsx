@@ -8,6 +8,7 @@ import { readDrafts } from '../../services/remote-history.service';
 import { callWorkspace } from '../../services/remote-floor.service';
 import { useAuth } from '../../lib/auth';
 import { remoteAuth, requireRemoteSession } from '../../lib/remote-session';
+import { offerRequest, type Offer } from '../offers/service';
 import { useAction } from '../forms';
 import { commit, useLocalData } from '../management/data';
 import { Chips, confirmAction, Input, LoadState } from '../management/ui';
@@ -22,6 +23,7 @@ type Snapshot = {
   menu: { id: string; name: string; category: string; price: number }[];
   items: Item[];
 };
+
 const transitions = [['pending','preparing'], ['preparing','ready'], ['ready','served']] as const;
 const money = (paise: number) => new Intl.NumberFormat('en-IN', { style:'currency', currency:'INR' }).format(paise / 100);
 
@@ -53,6 +55,9 @@ export function RemoteServiceScreen() {
   }, [restaurant]);
   const { data, error, reload } = useLocalData(load);
   const drafts = useLocalData(readDrafts);
+  const loadOffers = useCallback(async () => restaurant ? offerRequest(restaurant, 'active') : [], [restaurant]);
+  const offers = useLocalData(loadOffers, 30_000);
+  const [showOffers, setShowOffers] = useState(false);
   if (params.visit && params.summary === 'yes') return <HistoryView visit={params.visit} />;
   if (!data) return <Screen><LoadState error={error} retry={reload} /></Screen>;
   const orderSession = params.order ? data.items.find((item) => item.order_id === params.order)?.session : undefined;
@@ -103,6 +108,11 @@ export function RemoteServiceScreen() {
       {table.session && <Copy>{outstanding} outstanding</Copy>}
     </Panel>}
     {params.order && !table && <Copy kind="muted">This order is outside your active service view.</Copy>}
+    {canOrder && (!!offers.data?.length || !!offers.error) && <Panel>
+      <Button title={showOffers ? 'Hide special offers' : 'Special offers'} variant="secondary" onPress={() => setShowOffers(!showOffers)} />
+      {showOffers && !!offers.error && <LoadState error={offers.error} retry={offers.reload} />}
+      {showOffers && offers.data?.map((offer) => <ViewOffer key={offer.id} offer={offer} />)}
+    </Panel>}
     {((canOrder && table) || submission) && <Panel>
       {table && !table.session && <Input label="Guest count" value={guests} onChangeText={setGuests} keyboardType="number-pad" editable={!submission && !action.busy} />}
       <Input label="Search menu" value={search} onChangeText={setSearch} />
@@ -139,10 +149,11 @@ export function RemoteServiceScreen() {
           setLines([]);
           setSubmission(undefined);
         } catch (cause) {
-          if (cause instanceof Error && 'status' in cause && Number(cause.status) < 500) setSubmission(undefined);
+          if (cause instanceof Error && 'status' in cause && Number(cause.status) >= 400
+            && Number(cause.status) < 500 && Number(cause.status) !== 408) setSubmission(undefined);
           throw cause;
         }
-      })} />
+      }, 'mutation')} />
     </Panel>}
     {!!items.length && <Panel>
       <Copy kind="heading">Order quantities</Copy>
@@ -170,4 +181,18 @@ export function RemoteServiceScreen() {
         });
     }} />}
   </Screen>;
+}
+
+function ViewOffer({ offer }: { offer: Offer }) {
+  return <Panel>
+    <Copy kind="heading">{offer.data.title}</Copy>
+    <Copy>{offer.data.description}</Copy>
+    {!!offer.data.percentage && <Copy>{offer.data.percentage}% off</Copy>}
+    {!!offer.data.amount && <Copy>{offer.data.type === 'combo' ? 'Combo price' : 'Discount'} · {money(Number(offer.data.amount) * 100)}</Copy>}
+    {!!offer.data.minimum && <Copy>Minimum order · {money(Number(offer.data.minimum) * 100)}</Copy>}
+    {offer.items.map((item) => <Copy key={item.id + item.role}>
+      {{ purchase: 'Buy', reward: 'Complimentary', component: 'Includes', eligible: 'Eligible' }[item.role]} · {item.quantity} × {item.name}
+    </Copy>)}
+    {!!offer.data.conditions && <Copy>{offer.data.conditions}</Copy>}
+  </Panel>;
 }

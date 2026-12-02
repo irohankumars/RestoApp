@@ -22,11 +22,14 @@ export async function onRequestGet({ request, env }) {
     if (!response.ok) return reply(null, 502);
     const menu = await response.json();
     if (menu && typeof menu === 'object') {
-      const photos = [menu.restaurant, ...menu.foods];
+      const photos = [menu.restaurant, ...menu.foods, ...(menu.offers ?? [])];
       await Promise.all(photos.map(async (item) => {
         const path = item.image_path;
         delete item.image_path;
-        if (typeof path !== 'string' || !/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/.test(path)) return;
+        const pattern = menu.offers?.includes(item)
+          ? /^[0-9a-f-]{36}\/offers\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/
+          : /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/;
+        if (typeof path !== 'string' || !pattern.test(path)) return;
         try {
           const signed = await fetch(new URL('/storage/v1/object/sign/restaurant-images/' + path, endpoint), {
             method: 'POST',

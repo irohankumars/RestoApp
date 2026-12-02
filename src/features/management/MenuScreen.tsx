@@ -71,6 +71,7 @@ export function MenuScreen() {
   const closeCategory = () => { setCategoryEditor(undefined); if (add) router.setParams({ add: '' }); };
 
   return <Screen tabbed>
+    <Button title="Offers & Promotions" variant="secondary" onPress={() => router.push('/offers')} />
     <Heading title={view === 'availability' ? 'Food availability' : 'Restaurant menu'}
       description="Manage categories, prices, and what is available to serve." />
     {!!error && <Copy kind="error">{error}</Copy>}

@@ -4,18 +4,16 @@ import { removePush, pushIsRegistered } from '../features/operations/push-regist
 
 import { currentRemoteSession, remoteAuth, requireRemoteSession, saveRemoteSession, signOutRemote } from './remote-session';
 import type { Workspace } from './workspace';
+import { safeErrorMessage } from './errors';
 type Session = { userId: string };
 
 type WorkspaceState = { userId: string; data?: Workspace; error?: string };
 
-export function errorMessage(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback;
-}
 
 function useAuthState() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
-  const [startupError, setStartupError] = useState(false);
+  const [startupError, setStartupError] = useState('');
   const [startupAttempt, setStartupAttempt] = useState(0);
   const [workspace, setWorkspace] = useState<WorkspaceState | null>(null);
   const [revision, setRevision] = useState(0);
@@ -44,8 +42,8 @@ function useAuthState() {
       setWorkspace(restored);
       setSession(saved ? { userId: saved.user.id } : null);
       setReady(true);
-    }).catch(() => {
-      if (active) setStartupError(true);
+    }).catch((cause: unknown) => {
+      if (active) setStartupError(safeErrorMessage(cause, 'load'));
     });
     return () => { active = false; };
   }, [startupAttempt]);
@@ -71,7 +69,7 @@ function useAuthState() {
   }, [revision, userId]);
 
   function retryStartup() {
-    setStartupError(false);
+    setStartupError('');
     setStartupAttempt((previous) => previous + 1);
   }
 
@@ -136,7 +134,3 @@ export function useAuth() {
   if (!auth) throw new Error('AuthProvider is required.');
   return auth;
 }
-
-
-
-

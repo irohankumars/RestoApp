@@ -33,3 +33,22 @@ p { color:var(--muted); margin:.25rem 0; }
 :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 @font-face { font-family:'DM Sans'; src:url('./fonts/DMSans_400Regular.ttf') format('truetype'); font-display:swap; }
 @font-face { font-family:Outfit; src:url('./fonts/Outfit_600SemiBold.ttf') format('truetype'); font-weight:600; font-display:swap; }
+#offers { margin: 1rem 0 .45rem; }
+#offers h2 { font-size: 1.125rem; margin-bottom: .85rem; }
+.offer-rail { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; border-radius:.8rem; }
+.offer-card { flex:0 0 100%; min-width:0; scroll-snap-align:start; color:#fff; background:#166534; }
+.offer-card[data-banner=ink] { background:#222; }
+.offer-card[data-banner=plum] { background:#633854; }
+.offer-card img { display:block; width:100%; height:auto; aspect-ratio:16/9; border-radius:0; object-fit:cover; }
+.offer-card > div { padding:.75rem; }
+.offer-card p { color:inherit; overflow-wrap:anywhere; }
+.offer-card p:first-child { text-transform:uppercase; font-size:.76rem; }
+.offer-card h3 { overflow-wrap:anywhere; }
+.offer-card button { background:none; border:0; padding:.35rem 0; color:inherit; font:inherit; cursor:pointer; }
+.offer-pager { display:flex; justify-content:center; gap:.2rem; padding:.35rem; }
+.offer-pager button { cursor:pointer; border:0; background:transparent; width:1.65rem; height:1.65rem; }
+.offer-pager button::after { content:''; display:block; border-radius:50%; background:var(--border); width:.5rem; height:.5rem; margin:auto; }
+.offer-pager button[aria-current=true]::after { background:var(--accent); }
+#offers dialog { max-width:min(26rem, 80vw); padding:1.25rem; border:1px solid var(--border); border-radius:1rem; background:var(--bg); color:var(--ink); overflow-wrap:anywhere; }
+#offers dialog::backdrop { background:#0009; }
+#offers dialog button { margin-top:1rem; padding:.6rem 1rem; cursor:pointer; }

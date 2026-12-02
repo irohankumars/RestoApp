@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '../../lib/errors';
 import { randomUUID } from 'expo-crypto';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -145,7 +146,7 @@ export function EditorCanvas({ onPublished, readOnly = false, onTable }: {
       setStatus('Draft saved');
     } catch (error) {
       setSaveFailed(true);
-      setStatus(error instanceof Error ? error.message : 'Could not save the draft.');
+      setStatus(safeErrorMessage(error, 'save'));
     } finally { writing.current = false; setBusy(false); }
   }, [workspace, pending, objects, onPublished]);
 
@@ -339,7 +340,7 @@ export function EditorCanvas({ onPublished, readOnly = false, onTable }: {
         <Copy>Available</Copy>
         {membership?.role === 'server' && restaurantId && <>
           <Input label="Guest count" value={guests} onChangeText={setGuests} editable={!claim && !occupancy.busy} keyboardType="number-pad" />
-          <Button title={claim ? 'Retry Mark Occupied' : 'Mark Occupied'} loading={occupancy.busy} onPress={() => {
+          <Button title={claim ? 'Check occupancy request' : 'Mark Occupied'} loading={occupancy.busy} onPress={() => {
             void occupancy.run(async () => {
               const count = Number(guests);
               if (!Number.isInteger(count) || count < 1 || count > focusedCatalog.seats) throw new Error('Enter a guest count within table capacity.');
@@ -348,7 +349,7 @@ export function EditorCanvas({ onPublished, readOnly = false, onTable }: {
               await remoteFloorService.occupy(restaurantId, focusedTable.id, payload.request, payload.guests);
               setWorkspace(await remoteFloorService.editor());
               setClaim(undefined);
-            });
+            }, 'mutation');
           }} />
         </>}
       </>}

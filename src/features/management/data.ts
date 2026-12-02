@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '../../lib/errors';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -12,7 +13,7 @@ export function refreshManagement() {
   listeners.forEach((listener) => listener());
 }
 
-export function useLocalData<T>(load: () => Promise<T>) {
+export function useLocalData<T>(load: () => Promise<T>, interval?: number) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState('');
   const retry = useRef<(() => void) | null>(null);
@@ -29,14 +30,15 @@ export function useLocalData<T>(load: () => Promise<T>) {
           setError('');
         }
       }).catch((cause: unknown) => {
-        if (active && current === request) setError(cause instanceof Error ? cause.message : 'Could not load local data.');
+        if (active && current === request) setError(safeErrorMessage(cause, 'load'));
       });
     };
     retry.current = refresh;
     refresh();
     const unsubscribe = subscribeManagement(refresh);
-    return () => { active = false; retry.current = null; unsubscribe(); };
-  }, [load]));
+    const timer = interval ? setInterval(refresh, interval) : undefined;
+    return () => { active = false; retry.current = null; clearInterval(timer); unsubscribe(); };
+  }, [load, interval]));
 
   return { data, error, reload };
 }

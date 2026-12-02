@@ -1,7 +1,7 @@
+import { safeErrorMessage } from '../lib/errors';
 import { useRef, useState } from 'react';
 import { z } from 'zod';
 
-import { errorMessage } from '../lib/auth';
 
 export const email = z.string().trim().pipe(z.email('Enter a valid email address.'));
 export const password = z.string().min(8, 'Use at least 8 characters.').max(72, 'Use at most 72 characters.');
@@ -18,7 +18,7 @@ export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, context?: Parameters<typeof safeErrorMessage>[1]) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -26,7 +26,7 @@ export function useAction() {
     try {
       await action();
     } catch (cause) {
-      setError(errorMessage(cause, 'Something went wrong. Try again.'));
+      setError(safeErrorMessage(cause, context));
     } finally {
       lock.current = false;
       setBusy(false);
@@ -35,5 +35,3 @@ export function useAction() {
 
   return { busy, error, run };
 }
-
-

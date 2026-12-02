@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { Button, Copy, Field, Heading, Screen } from '../../src/components/ui';
+import { Button, ErrorState, Field, Heading, Screen } from '../../src/components/ui';
 import { email, emailInput, useAction } from '../../src/features/forms';
 import { useAuth } from '../../src/lib/auth';
 import { SupabaseRequestError } from '../../src/services/staging-auth.service';
@@ -37,7 +37,7 @@ export default function Login() {
     <Heading title="Sign in" description="Open your restaurant workspace." />
     <Field control={control} name="email" label="Email" {...emailInput} />
     <Field control={control} name="password" label="Password" secureTextEntry autoComplete="current-password" />
-    {action.error && <Copy kind="error">{action.error}</Copy>}
+    {action.error && <ErrorState message={action.error} retry={() => void submit()} />}
     <Button title="Sign in" onPress={() => void submit()} loading={action.busy} />
     {unverifiedEmail && <Button title="Resend Verification Email" variant="secondary" disabled={action.busy}
       onPress={() => router.replace({ pathname: '/verify-email', params: { email: unverifiedEmail, source: 'login' } })} />}

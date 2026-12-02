@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '../../lib/errors';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -80,7 +81,7 @@ function Designer({ section, sections, choose, leave, data }: {
         setDraftId(id);
         setSaved(layout);
       }).catch((error: unknown) => {
-        setSaveError(error instanceof Error ? error.message : 'Draft could not be saved.');
+        setSaveError(safeErrorMessage(error, 'save'));
       }).finally(() => setSaving(false));
     }, 350);
     return () => clearTimeout(timer);

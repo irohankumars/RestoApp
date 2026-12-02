@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '../../src/lib/errors';
 import { useAuth } from '../../src/lib/auth';
 import { useCallback, useState } from 'react';
 import { Button, Copy, Heading, Panel, Screen } from '../../src/components/ui';
@@ -36,7 +37,7 @@ export default function Reports() {
       {!!rangeError && <Copy kind="error">{rangeError}</Copy>}
       <Button title="Apply date range" onPress={() => {
         try { setRange(customReportRange(start, end)); setRangeError(''); }
-        catch (cause) { setRangeError(cause instanceof Error ? cause.message : 'Invalid date range.'); }
+        catch (cause) { setRangeError(safeErrorMessage(cause)); }
       }} />
     </Panel>}
     {!data ? <LoadState error={error} retry={reload} /> : <>

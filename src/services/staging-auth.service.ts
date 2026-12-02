@@ -68,11 +68,15 @@ export function createStagingAuth(origin: string, publishableKey: string, transp
         const error = await response.json().catch(() => null);
         const retry = response.headers.get('Retry-After');
         const retryAfter = retry && /^\d+$/.test(retry) ? Number(retry) : undefined;
-        throw new SupabaseRequestError(error?.msg ?? error?.message ?? ('Supabase request failed (' + response.status + ').'), response.status, error?.error_code, retryAfter);
+        throw new SupabaseRequestError(error?.msg ?? error?.message ?? 'Request failed', response.status, error?.error_code ?? error?.code, retryAfter);
       }
       return response.status === 204 ? null : await response.json();
     } catch (error) {
-      if (controller.signal.aborted) throw new Error('The connection timed out. Check your network and try again.');
+      if (controller.signal.aborted) {
+        const timeoutError = new Error('Request timed out');
+        timeoutError.name = 'TimeoutError';
+        throw timeoutError;
+      }
       throw error;
     } finally {
       clearTimeout(timeout);
@@ -88,7 +92,7 @@ export function createStagingAuth(origin: string, publishableKey: string, transp
         await post('/auth/v1/recover?redirect_to=' + encodeURIComponent(redirect), { email });
       } catch (error) {
         if (error instanceof SupabaseRequestError && error.status === 404) return;
-        throw new Error('Could not request a recovery link. Try again shortly.');
+        throw error;
       }
     },
     async verifyRecovery(tokenHash: string) {
@@ -100,7 +104,7 @@ export function createStagingAuth(origin: string, publishableKey: string, transp
       if (verified.id !== session.user.id) throw new Error('Invalid recovery session.');
       await post('/auth/v1/user', { password }, session.access_token, 'PUT');
     },
-    async workspaceRpc(session: StagingSession, operation: 'floor_workspace' | 'write_floor_document' | 'floor_section' | 'floor_table' | 'historical_service' | 'resolve_service_draft' | 'service_drafts', values: object) {
+    async workspaceRpc(session: StagingSession, operation: 'manage_offers' | 'floor_workspace' | 'write_floor_document' | 'floor_section' | 'floor_table' | 'historical_service' | 'resolve_service_draft' | 'service_drafts', values: object) {
       return post('/rest/v1/rpc/' + operation, values, session.access_token);
     },
     async ownerPulse(session: StagingSession, restaurantId: string) {

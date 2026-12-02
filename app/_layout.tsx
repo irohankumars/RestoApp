@@ -2,10 +2,11 @@ import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
 import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
 import { Outfit_600SemiBold } from '@expo-google-fonts/outfit/600SemiBold';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
-import { Button, Heading, LoadingScreen, Screen } from '../src/components/ui';
+import { ErrorState, LoadingScreen, Screen } from '../src/components/ui';
+import { safeErrorMessage } from '../src/lib/errors';
 import { AuthProvider, useAuth } from '../src/lib/auth';
 import { useWorkspaceSync } from '../src/features/operations/workspace-sync';
 import { useNativePush } from '../src/features/operations/native-push';
@@ -23,8 +24,7 @@ function Routes() {
 
   if (!ready || (!fontsLoaded && !fontError)) return <LoadingScreen />;
   if (auth.startupError) return <Screen>
-    <Heading title="Could not restore your session" description="Check your connection and try again." />
-    <Button title="Try again" onPress={auth.retryStartup} />
+    <ErrorState message={auth.startupError} retry={auth.retryStartup} />
   </Screen>;
   if (!auth.ready) return <LoadingScreen />;
 
@@ -51,6 +51,10 @@ function Routes() {
       </Stack.Protected>
     </Stack>
   </>;
+}
+
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return <ThemeProvider><Screen><ErrorState message={safeErrorMessage(error)} retry={() => void retry()} /></Screen></ThemeProvider>;
 }
 
 export default function RootLayout() {

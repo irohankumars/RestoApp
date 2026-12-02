@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from 'lucide-react-native';
+import { CircleAlert, Eye, EyeOff } from 'lucide-react-native';
 import { useState, type PropsWithChildren } from 'react';
 import { Controller, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
 import {
@@ -6,6 +6,7 @@ import {
   Text, TextInput, View, type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { errorPresentation, safeFieldError } from '../lib/errors';
 
 import { fonts, radius, spacing, useTheme } from '../theme/theme';
 
@@ -18,6 +19,18 @@ export function Copy({ children, kind = 'body' }: PropsWithChildren<{ kind?: Tex
   return <Text accessibilityRole={kind === 'heading' || kind === 'title' ? 'header' : undefined}
     accessibilityLiveRegion={kind === 'error' || kind === 'attention' ? 'polite' : undefined}
     style={[styles[kind], { color }]}>{children}</Text>;
+}
+
+export function ErrorState({ message, retry }: { message: string; retry?: () => void }) {
+  const { colors } = useTheme();
+  const { heading, description, retryable } = errorPresentation(message);
+  return <View style={{ gap: 8 }}>
+    <CircleAlert size={24} color={colors.danger} />
+    <Copy kind="heading">{heading}</Copy>
+    <Copy kind="error">{description}</Copy>
+    {retry && (retryable || message === 'Something went wrong. Please try again.')
+      && <Button title="Try Again" onPress={retry} />}
+  </View>;
 }
 
 export function Screen({ children, tabbed, header, scrollEnabled }: PropsWithChildren<{ tabbed?: boolean; header?: boolean; scrollEnabled?: boolean }>) {
@@ -94,7 +107,7 @@ export function Field<T extends FieldValues>({ control, name, label, secureTextE
             <VisibilityIcon size={19} color={colors.muted} />
           </Pressable>}
         </View>
-        {error?.message && <Copy kind="error">{error.message}</Copy>}
+        {error?.message && <Copy kind="error">{safeFieldError(error.message)}</Copy>}
       </View>
     } />;
 }

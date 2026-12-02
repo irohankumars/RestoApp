@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '../../lib/errors';
 import { useCallback, useMemo, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -42,7 +43,7 @@ export function QRMenuScreen() {
   let publicUrl: string | undefined;
   let configurationError = '';
   try { publicUrl = qrPayload(data.token); }
-  catch (cause) { configurationError = cause instanceof Error ? cause.message : 'Configure the public menu site.'; }
+  catch (cause) { configurationError = safeErrorMessage(cause, 'load'); }
   return <Screen tabbed>
     <Heading title="Restaurant QR menu" description="One stable code for every table." />
     <Panel>

@@ -7,7 +7,7 @@ import type { ImageDraft } from '../lib/image-draft';
 
 async function storageRequest(restaurant: string, name: string, action: 'sign' | 'upload', bytes?: ArrayBuffer) {
   const session = await requireRemoteSession();
-  const path = 'restaurant-images/' + encodeURIComponent(restaurant) + '/' + encodeURIComponent(name);
+  const path = 'restaurant-images/' + encodeURIComponent(restaurant) + '/' + name.split('/').map(encodeURIComponent).join('/');
   const origin = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
   const response = await fetch(new URL('/storage/v1/object/' + (action === 'sign' ? 'sign/' : '') + path, origin).toString(), {
     method: 'POST',
@@ -22,7 +22,7 @@ async function storageRequest(restaurant: string, name: string, action: 'sign' |
   return response;
 }
 
-export async function uploadRestaurantLogo(restaurant: string, draft: ImageDraft) {
+export async function uploadRestaurantLogo(restaurant: string, draft: ImageDraft, folder?: string) {
   if (!draft.pending) return draft.name;
   const { uri, width, height } = draft.pending;
   const context = ImageManipulator.manipulate(uri);
@@ -30,7 +30,7 @@ export async function uploadRestaurantLogo(restaurant: string, draft: ImageDraft
   const image = await context.renderAsync();
   const result = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
   const file = new File(result.uri);
-  const name = randomUUID() + '.jpg';
+  const name = (folder ? folder + '/' : '') + randomUUID() + '.jpg';
   try {
     await storageRequest(restaurant, name, 'upload', await file.arrayBuffer());
     return name;

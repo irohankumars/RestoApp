@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Copy, Heading, LoadingScreen } from '../../components/ui';
+import { Button, Copy, ErrorState, Heading, LoadingScreen } from '../../components/ui';
 import { imageUri, pickImage, type ImageDraft } from '../../lib/image-draft';
 import { fonts, spacing, useTheme } from '../../theme/theme';
 import { useAction } from '../forms';
@@ -118,8 +118,7 @@ export function Editor({ title, close, children, save, submitLabel = 'Save chang
 export function LoadState({ error, retry }: { error: string; retry: () => void }) {
   if (!error) return <LoadingScreen />;
   return <View style={styles.sheet}>
-    <Copy kind="error">{error}</Copy>
-    <Button title="Try again" onPress={retry} />
+    <ErrorState message={error} retry={retry} />
   </View>;
 }
 

@@ -21,6 +21,7 @@ export default function OwnerLayout() {
     <Stack.Screen name="owner-order" options={{ title: 'Order details' }} />
     <Stack.Screen name="qr-menu" options={{ title: 'QR Menu' }} />
     <Stack.Screen name="local-menu" options={{ title: 'Customer preview' }} />
+    <Stack.Screen name="offers" options={{ title: 'Offers & Promotions' }} />
     <Stack.Screen name="reports" options={{ title: 'Reports' }} />
   </Stack>;
 }

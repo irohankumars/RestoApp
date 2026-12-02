@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '../../lib/errors';
 import { useState } from 'react';
 
 import { Button, Copy } from '../../components/ui';
@@ -71,7 +72,7 @@ export function ElementProperties({ element, layout, sections, section, close, s
       await save(constrainElement({ ...element, ...values, x: values.x / 100, y: values.y / 100,
         kind, shape, label: label.trim() }, layout), destination);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not update this component.');
+      setError(safeErrorMessage(cause, 'save'));
     } finally {
       setBusy(false);
     }

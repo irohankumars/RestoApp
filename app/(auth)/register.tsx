@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '../../src/lib/errors';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -6,7 +7,7 @@ import { z } from 'zod';
 
 import { Button, Copy, Field, Heading, Screen } from '../../src/components/ui';
 import { confirmPassword, email, emailInput, password } from '../../src/features/forms';
-import { errorMessage, useAuth } from '../../src/lib/auth';
+import { useAuth } from '../../src/lib/auth';
 
 const schema = z.object({
   fullName: z.string().trim().min(2, 'Enter your full name.').max(100),
@@ -45,7 +46,7 @@ export default function Register() {
       })();
     } catch (error) {
       locked.current = false;
-      setState({ phase: 'failed', message: errorMessage(error, 'Could not create the account. Try again.') });
+      setState({ phase: 'failed', message: safeErrorMessage(error, 'save') });
     }
   }
   const busy = state.phase === 'validating' || state.phase === 'submitting';
@@ -64,4 +65,3 @@ export default function Register() {
     <Button title={busy ? 'Creating account...' : 'Create Account'} onPress={() => void submit()} loading={busy} />
   </Screen>;
 }
-

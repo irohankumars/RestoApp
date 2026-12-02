@@ -51,3 +51,26 @@ test('Pages signs only image paths returned by the published menu RPC', async (c
   assert.deepEqual(menu.foods, [{}]);
   assert.equal(transport.mock.callCount(), 2);
 });
+
+test('Pages signs active offer images in their dedicated namespace and strips storage paths', async (context) => {
+  const id = '10000000-0000-4000-8000-000000000001';
+  const path = id + '/offers/' + id + '/' + id + '.jpg';
+  const signed = '/object/sign/restaurant-images/' + path + '?token=fixture';
+  const base = 'https://fixture.supabase.co';
+  const transport = context.mock.method(globalThis, 'fetch', async (url) => {
+    if (String(url).includes('/rpc/')) return Response.json({
+      restaurant: { name: 'Fixture' }, categories: [], foods: [{ image_path: path }],
+      offers: [{ data: { title: 'Coffee offer' }, image_path: path }, { image_path: '../private.jpg' }],
+    });
+    assert.equal(String(url), base + '/storage/v1/object/sign/restaurant-images/' + path);
+    return Response.json({ signedURL: signed });
+  });
+  const response = await onRequestGet({
+    request: new Request('https://fixture.pages.dev/api/menu?token=' + id),
+    env: { SUPABASE_URL: base, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture' },
+  });
+  const menu = await response.json();
+  assert.deepEqual(menu.offers, [{ data: { title: 'Coffee offer' }, image: base + '/storage/v1' + signed }, {}]);
+  assert.deepEqual(menu.foods, [{}]);
+  assert.equal(transport.mock.callCount(), 2);
+});

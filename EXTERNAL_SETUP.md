@@ -117,3 +117,13 @@ Use a native RestoApp build for this checklist. Expo Go runs the in-app notifica
 - Reinstall or rotate the provider token, then reopen the app. Verify token registration updates and that an old invalid receipt cannot remove a newer token.
 - The worker stores provider receipt outcomes. Explicit rate limits retry with bounded backoff. Ambiguous send outcomes are recorded separately to prevent application-level resends after possible acceptance.
 - Keep the pg_net schema outside the Data API exposed-schema list. Staging rejects the net profile with HTTP 406/PGRST106.
+
+## Offers & Promotions
+
+Offer scheduling uses PostgreSQL time and the restaurant's configured timezone. Start boundaries are inclusive and end boundaries are exclusive. An overnight interval assigns the after-midnight portion to the previous day. Availability is evaluated at read time, including dish availability.
+
+The existing Pages menu endpoint returns eligible promotions using the permanent menu token. The owner uploads JPEG banners into the private restaurant image bucket under the restaurant's offers namespace. Pages signs eligible image paths for five minutes. The public page checks for updates while visible. Offer edits do not require a Pages redeployment.
+
+Run the local SQL fixture with node tests/offers-database.cjs using a locally installed PGlite module. Set PGLITE_MODULE to its module path if the default .expo/db-check installation is unavailable.
+
+Staging rollout on 2026-12-02 applied migration 20261130002700 and synchronized all 30 migrations. Cloudflare deployed the updated public menu to the existing staging project. The public staging HTML, JavaScript and fictional demo menu returned HTTP 200. An unknown token returned HTTP 404. The rollback-only staging SQL scenario passed draft visibility, BOGO publication, anonymous response projection, eligible dish labeling, waiter read access, waiter write denial, cross-restaurant denial and pause.

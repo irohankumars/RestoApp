@@ -10,7 +10,7 @@
     "lint": "expo lint",
     "build:android": "expo export --platform android",
     "build:ios": "expo export --platform ios --output-dir dist/ios",
-    "test": "node --test tests/local-services.test.mjs tests/openplan3d-interaction.test.mjs tests/pages-menu.test.mjs tests/staging-auth.test.mjs tests/floor-editor-model.test.mjs tests/pages-recovery.test.mjs"
+    "test": "node --test tests/local-services.test.mjs tests/openplan3d-interaction.test.mjs tests/pages-menu.test.mjs tests/staging-auth.test.mjs tests/floor-editor-model.test.mjs tests/pages-recovery.test.mjs tests/errors.test.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/dm-sans": "^0.4.2",
